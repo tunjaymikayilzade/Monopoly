@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { BOARD, GROUP_COLORS, TOKENS } from './board.js';
+import { buildToken, buildHouse, buildCity, buildGround, buildSurroundings, cityLayout, CITY } from './models3d.js';
 
 // ---------- Həndəsə ----------
 const L = 12.3, H = L / 2, C = 1.65;
@@ -56,89 +57,219 @@ function fitText(ctx, text, maxW, maxLines, startPx, weight = '800') {
   return { lines: wrapLines(ctx, text, maxW), px: 10 };
 }
 
+// ---- Xanalar üçün çəkilmiş ikonlar (emoji yox) ----
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function drawIcon(g, type, s, opt = {}) {
+  g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+  switch (type) {
+    case 'chance': {
+      g.font = `900 ${s * 1.35}px "Trebuchet MS", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = s * 0.08; g.strokeStyle = shadeHex(opt.color, -0.35); g.strokeText('?', 0, 0);
+      g.fillStyle = opt.color; g.fillText('?', 0, 0);
+      break;
+    }
+    case 'chest': {
+      const w = s * 1.1, h = s * 0.62;
+      g.fillStyle = '#2e7fd1'; g.strokeStyle = '#123e70'; g.lineWidth = s * 0.05;
+      rr(g, -w / 2, -h * 0.1, w, h, s * 0.06); g.fill(); g.stroke();
+      g.fillStyle = '#5aa0e8'; g.beginPath(); g.moveTo(-w / 2, -h * 0.1); g.quadraticCurveTo(0, -h * 0.95, w / 2, -h * 0.1); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#ffffff'; for (const x of [-w * 0.3, w * 0.3]) g.fillRect(x - s * 0.04, -h * 0.55, s * 0.08, h * 1.05);
+      g.fillStyle = '#ffd84a'; rr(g, -s * 0.09, -h * 0.05, s * 0.18, s * 0.2, s * 0.03); g.fill(); g.stroke();
+      break;
+    }
+    case 'rail': {
+      g.fillStyle = '#1b1b1f';
+      g.fillRect(-s * 0.55, -s * 0.15, s * 0.75, s * 0.32);          // qazan
+      g.fillRect(s * 0.12, -s * 0.48, s * 0.42, s * 0.65);            // kabin
+      g.fillRect(s * 0.08, -s * 0.55, s * 0.5, s * 0.1);              // dam
+      g.beginPath(); g.moveTo(-s * 0.48, -s * 0.15); g.lineTo(-s * 0.52, -s * 0.48); g.lineTo(-s * 0.3, -s * 0.48); g.lineTo(-s * 0.34, -s * 0.15); g.fill(); // baca
+      g.beginPath(); g.moveTo(-s * 0.55, s * 0.17); g.lineTo(-s * 0.75, s * 0.4); g.lineTo(-s * 0.55, s * 0.4); g.fill();
+      for (const x of [-s * 0.35, -s * 0.05, s * 0.32]) { g.beginPath(); g.arc(x, s * 0.3, s * 0.15, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#cfd5db'; g.fillRect(s * 0.2, -s * 0.38, s * 0.24, s * 0.18);
+      break;
+    }
+    case 'bulb': {
+      const gr = g.createRadialGradient(0, -s * 0.15, s * 0.05, 0, -s * 0.15, s * 0.45); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, '#ffd84a');
+      g.fillStyle = gr; g.strokeStyle = '#8a6a10'; g.lineWidth = s * 0.04;
+      g.beginPath(); g.arc(0, -s * 0.15, s * 0.36, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(s * 0.15, s * 0.22); g.lineTo(-s * 0.15, s * 0.22); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#c28a10'; g.beginPath(); g.moveTo(-s * 0.08, s * 0.15); g.lineTo(-s * 0.05, -s * 0.12); g.lineTo(s * 0.05, -s * 0.12); g.lineTo(s * 0.08, s * 0.15); g.stroke();
+      g.fillStyle = '#8f9aa5'; for (let i = 0; i < 3; i++) rr(g, -s * 0.17, s * 0.24 + i * s * 0.09, s * 0.34, s * 0.07, s * 0.02), g.fill();
+      break;
+    }
+    case 'tap': {
+      g.fillStyle = '#9aa5b1'; g.strokeStyle = '#4a545e'; g.lineWidth = s * 0.04;
+      rr(g, -s * 0.55, -s * 0.3, s * 0.7, s * 0.22, s * 0.05); g.fill(); g.stroke();
+      rr(g, s * 0.05, -s * 0.3, s * 0.22, s * 0.5, s * 0.05); g.fill(); g.stroke();
+      rr(g, -s * 0.3, -s * 0.55, s * 0.08, s * 0.25, s * 0.02); g.fill(); g.stroke();
+      rr(g, -s * 0.45, -s * 0.6, s * 0.38, s * 0.08, s * 0.03); g.fill(); g.stroke();
+      g.fillStyle = '#2e8fe0'; g.beginPath(); g.moveTo(s * 0.16, s * 0.28); g.quadraticCurveTo(s * 0.32, s * 0.5, s * 0.16, s * 0.55); g.quadraticCurveTo(0, s * 0.5, s * 0.16, s * 0.28); g.fill();
+      break;
+    }
+    case 'diamond': {
+      g.fillStyle = '#5ab0f0'; g.strokeStyle = '#1f5f9a'; g.lineWidth = s * 0.04;
+      g.beginPath(); g.moveTo(-s * 0.45, -s * 0.12); g.lineTo(-s * 0.25, -s * 0.38); g.lineTo(s * 0.25, -s * 0.38); g.lineTo(s * 0.45, -s * 0.12); g.lineTo(0, s * 0.42); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.45, -s * 0.12); g.lineTo(s * 0.45, -s * 0.12); g.moveTo(-s * 0.12, -s * 0.38); g.lineTo(-s * 0.2, -s * 0.12); g.lineTo(0, s * 0.42); g.lineTo(s * 0.2, -s * 0.12); g.lineTo(s * 0.12, -s * 0.38); g.stroke();
+      break;
+    }
+    case 'ring': {
+      g.strokeStyle = '#e0b020'; g.lineWidth = s * 0.13; g.beginPath(); g.ellipse(0, s * 0.12, s * 0.34, s * 0.3, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = '#a87a10'; g.lineWidth = s * 0.03; g.beginPath(); g.ellipse(0, s * 0.12, s * 0.4, s * 0.36, 0, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#bfe8ff'; g.strokeStyle = '#4a8ab0'; g.lineWidth = s * 0.03;
+      g.beginPath(); g.moveTo(-s * 0.16, -s * 0.2); g.lineTo(0, -s * 0.42); g.lineTo(s * 0.16, -s * 0.2); g.lineTo(0, -s * 0.12); g.closePath(); g.fill(); g.stroke();
+      break;
+    }
+    case 'car': {
+      g.fillStyle = '#d8281f'; g.strokeStyle = '#7a120c'; g.lineWidth = s * 0.04;
+      rr(g, -s * 0.6, -s * 0.05, s * 1.2, s * 0.3, s * 0.12); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-s * 0.32, -s * 0.05); g.lineTo(-s * 0.18, -s * 0.32); g.lineTo(s * 0.22, -s * 0.32); g.lineTo(s * 0.38, -s * 0.05); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#cfefff'; g.beginPath(); g.moveTo(-s * 0.24, -s * 0.07); g.lineTo(-s * 0.14, -s * 0.26); g.lineTo(s * 0.18, -s * 0.26); g.lineTo(s * 0.29, -s * 0.07); g.closePath(); g.fill();
+      g.fillStyle = '#1b1b1f'; for (const x of [-s * 0.32, s * 0.32]) { g.beginPath(); g.arc(x, s * 0.26, s * 0.14, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#d9dde2'; for (const x of [-s * 0.32, s * 0.32]) { g.beginPath(); g.arc(x, s * 0.26, s * 0.06, 0, Math.PI * 2); g.fill(); }
+      break;
+    }
+    case 'police': {
+      g.fillStyle = '#f2c9a0'; g.strokeStyle = '#6b4a30'; g.lineWidth = s * 0.035;
+      g.beginPath(); g.arc(0, s * 0.08, s * 0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#1f3f8a'; g.beginPath(); g.moveTo(-s * 0.4, -s * 0.12); g.lineTo(s * 0.4, -s * 0.12); g.lineTo(s * 0.3, -s * 0.42); g.lineTo(-s * 0.3, -s * 0.42); g.closePath(); g.fill(); g.stroke();
+      g.fillRect(-s * 0.45, -s * 0.16, s * 0.9, s * 0.08);
+      g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(0, -s * 0.28, s * 0.07, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#1b1b1f'; for (const x of [-s * 0.1, s * 0.1]) { g.beginPath(); g.arc(x, s * 0.05, s * 0.035, 0, Math.PI * 2); g.fill(); }
+      g.strokeStyle = '#6b4a30'; g.beginPath(); g.arc(0, s * 0.16, s * 0.1, 0.2, Math.PI - 0.2); g.stroke();
+      g.fillStyle = '#1b1b1f'; g.fillRect(s * 0.18, s * 0.2, s * 0.28, s * 0.05);
+      break;
+    }
+  }
+  g.restore();
+}
+function shadeHex(hex, k) { const c = new THREE.Color(hex).lerp(new THREE.Color(k < 0 ? 0x000000 : 0xffffff), Math.abs(k)); return '#' + c.getHexString(); }
+
+const TILE_BG = '#d5ecda', TILE_LINE = '#2f4a3a', INK = '#1b2b21';
+const CHANCE_COLORS = { 7: '#d8287f', 22: '#2e7fd1', 36: '#f28c1e' };
+
 function makeBoardTexture() {
-  const S = 2560, k = S / L;
+  const S = 2560, k = S / L, P = (v) => (v + H) * k;
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const g = cv.getContext('2d');
-  // Mərkəz: ot + yollar
-  const grad = g.createLinearGradient(0, 0, S, S); grad.addColorStop(0, '#86d36f'); grad.addColorStop(1, '#4fa352');
-  g.fillStyle = '#cfe8c5'; g.fillRect(0, 0, S, S);
-  g.fillStyle = grad; g.fillRect((C) * k, (C) * k, (L - 2 * C) * k, (L - 2 * C) * k);
-  const c0 = S / 2, rw = 0.95 * k;
-  g.fillStyle = '#59636d';
-  g.fillRect(C * k, c0 - rw / 2, (L - 2 * C) * k, rw); g.fillRect(c0 - rw / 2, C * k, rw, (L - 2 * C) * k);
-  g.fillStyle = '#f4f1e6';
-  for (let p = C * k + 10; p < (L - C) * k - 30; p += 70) { g.fillRect(p, c0 - 4, 34, 8); g.fillRect(c0 - 4, p, 8, 34); }
-  g.beginPath(); g.arc(c0, c0, 1.35 * k, 0, Math.PI * 2); g.fillStyle = '#d9d2bd'; g.fill();
-  g.lineWidth = 10; g.strokeStyle = '#b8402f'; g.stroke();
-  g.fillStyle = '#b8402f'; g.font = `900 ${0.33 * k}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.save(); g.translate(c0, c0 - 1.12 * k); g.fillText('MONOPOLY', 0, 0); g.restore();
+  g.fillStyle = TILE_BG; g.fillRect(0, 0, S, S);
 
-  // Xanalar
+  // ---- Şəhər zəmini ----
+  const E = CITY.inner;
+  g.fillStyle = '#79c068'; g.fillRect(P(-E), P(-E), 2 * E * k, 2 * E * k);
+  // məhəllə və park hüceyrələri
+  for (const c of cityLayout()) {
+    const half = CITY.cell / 2;
+    if (c.kind === 'plaza') continue;
+    if (c.kind === 'park' || (c.kind === 'monument' && c.theme === 'fountain')) {
+      g.fillStyle = '#62b057'; rr(g, P(c.x - half), P(c.z - half), CITY.cell * k, CITY.cell * k, 0.08 * k); g.fill();
+      g.strokeStyle = '#e6dcc4'; g.lineWidth = 0.06 * k;
+      g.beginPath(); g.moveTo(P(c.x - half), P(c.z)); g.lineTo(P(c.x + half), P(c.z)); g.moveTo(P(c.x), P(c.z - half)); g.lineTo(P(c.x), P(c.z + half)); g.stroke();
+      g.beginPath(); g.arc(P(c.x), P(c.z), 0.16 * k, 0, Math.PI * 2); g.stroke();
+    } else {
+      g.fillStyle = '#cfcabd'; rr(g, P(c.x - half), P(c.z - half), CITY.cell * k, CITY.cell * k, 0.06 * k); g.fill();
+      g.strokeStyle = '#b3ada0'; g.lineWidth = 0.02 * k; g.stroke();
+    }
+  }
+  // prospektlər
+  const roadCol = '#5b646d';
+  g.fillStyle = roadCol;
+  g.fillRect(P(-CITY.aveW / 2), P(-CITY.ring), CITY.aveW * k, 2 * CITY.ring * k);
+  g.fillRect(P(-CITY.ring), P(-CITY.aveW / 2), 2 * CITY.ring * k, CITY.aveW * k);
+  // halqa yol
+  g.strokeStyle = roadCol; g.lineWidth = CITY.ringW * k;
+  rr(g, P(-CITY.ring), P(-CITY.ring), 2 * CITY.ring * k, 2 * CITY.ring * k, 0.7 * k); g.stroke();
+  // yol xətləri
+  g.strokeStyle = '#f4f1e6'; g.lineWidth = 0.035 * k; g.setLineDash([0.18 * k, 0.16 * k]);
+  rr(g, P(-CITY.ring), P(-CITY.ring), 2 * CITY.ring * k, 2 * CITY.ring * k, 0.7 * k); g.stroke();
+  g.beginPath(); g.moveTo(P(0), P(-CITY.ring)); g.lineTo(P(0), P(CITY.ring)); g.moveTo(P(-CITY.ring), P(0)); g.lineTo(P(CITY.ring), P(0)); g.stroke();
+  g.setLineDash([]);
+  // daxili dəmiryolu (xanalarla şəhər arasında)
+  const rw = (E - CITY.rail);
+  g.strokeStyle = '#7a6248'; g.lineWidth = rw * k; rr(g, P(-E + rw / 2), P(-E + rw / 2), (2 * E - rw) * k, (2 * E - rw) * k, 0.2 * k); g.stroke();
+  g.strokeStyle = '#4a3a2a'; g.lineWidth = rw * 0.8 * k; g.setLineDash([0.05 * k, 0.07 * k]); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#c9ced3'; g.lineWidth = 0.025 * k;
+  for (const o of [-0.06, 0.06]) { rr(g, P(-E + rw / 2 + o), P(-E + rw / 2 + o), (2 * E - rw - 2 * o) * k, (2 * E - rw - 2 * o) * k, 0.2 * k); g.stroke(); }
+  // mərkəzi meydan (zərlər burada)
+  const c0 = P(0);
+  g.beginPath(); g.arc(c0, c0, CITY.plaza * k, 0, Math.PI * 2); g.fillStyle = '#e3dccb'; g.fill();
+  g.strokeStyle = 'rgba(160,140,110,.35)'; g.lineWidth = 0.02 * k;
+  for (let rr2 = 0.3; rr2 < CITY.plaza; rr2 += 0.25) { g.beginPath(); g.arc(c0, c0, rr2 * k, 0, Math.PI * 2); g.stroke(); }
+  for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2; g.beginPath(); g.moveTo(c0 + Math.cos(t) * 0.3 * k, c0 + Math.sin(t) * 0.3 * k); g.lineTo(c0 + Math.cos(t) * CITY.plaza * k, c0 + Math.sin(t) * CITY.plaza * k); g.stroke(); }
+  g.beginPath(); g.arc(c0, c0, CITY.plaza * k, 0, Math.PI * 2); g.lineWidth = 0.06 * k; g.strokeStyle = '#b8402f'; g.stroke();
+  g.fillStyle = '#b8402f'; g.font = `900 ${0.3 * k}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('MONOPOLY', c0, c0 - 1.07 * k);
+
+  // ---- Xanalar ----
   for (let i = 0; i < 40; i++) {
     const t = tileInfo(i), b = BOARD[i];
-    const cx = (t.x + H) * k, cy = (t.z + H) * k;
-    const horiz = t.side === 'bottom' || t.side === 'top';
-    g.save(); g.translate(cx, cy); g.rotate(SIDE_ROT[t.side]);
-    const w = t.w * k, d = t.d * k;       // yerli çərçivə: eni (kənar boyu) və dərinliyi
-    g.fillStyle = '#f3f8ec'; g.fillRect(-w / 2, -d / 2, w, d);
-    g.lineWidth = 5; g.strokeStyle = '#33473a'; g.strokeRect(-w / 2, -d / 2, w, d);
-    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.translate(P(t.x), P(t.z)); g.rotate(SIDE_ROT[t.side]);
+    const w = t.w * k, d = t.d * k;
+    g.fillStyle = TILE_BG; g.fillRect(-w / 2, -d / 2, w, d);
+    g.lineWidth = 5; g.strokeStyle = TILE_LINE; g.strokeRect(-w / 2, -d / 2, w, d);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
     const name = b.name.toUpperCase();
+    const font = (px, wt = 800) => `${wt} ${px}px "Trebuchet MS", "Segoe UI", sans-serif`;
     if (t.corner) {
-      g.fillStyle = '#1b2b21';
-      const big = { go: ['GO', '➡️'], jail: ['', '🚔'], park: ['FREE PARKING', '🅿️'], gotojail: ['GO TO JAIL', '👮'] }[b.type];
-      if (b.type === 'go') {
-        g.fillStyle = '#d8281f'; g.font = `900 ${w * 0.4}px "Trebuchet MS", sans-serif`; g.fillText('GO', 0, -d * 0.05);
-        g.fillStyle = '#1b2b21'; g.font = `800 ${w * 0.09}px "Trebuchet MS", sans-serif`; g.fillText('COLLECT ₥200', 0, d * 0.28); g.font = `${w * 0.2}px sans-serif`; g.fillText('⬅️', 0, d * 0.4);
-      } else if (b.type === 'jail') {
-        g.fillStyle = '#f28c1e'; g.fillRect(-w / 2 + 6, -d / 2 + 6, w * 0.58, d * 0.58);
-        g.fillStyle = '#1b2b21'; g.font = `900 ${w * 0.12}px "Trebuchet MS", sans-serif`; g.fillText('IN JAIL', -w * 0.2, -d * 0.2);
-        for (let q = 0; q < 4; q++) g.fillRect(-w * 0.43 + q * w * 0.12, -d * 0.43, 6, d * 0.58);
-        g.font = `800 ${w * 0.1}px "Trebuchet MS", sans-serif`; g.fillText('JUST', w * 0.2, d * 0.32); g.fillText('VISITING', w * 0.2, d * 0.42);
+      // daxili künc yerli koordinatda sol-yuxarıdır; mətn diaqonal yazılır
+      if (b.type === 'jail') {
+        g.fillStyle = '#f28c1e'; g.fillRect(-w / 2, -d / 2, w * 0.66, d * 0.66);
+        g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(-w / 2, -d / 2, w * 0.66, d * 0.66);
+        g.save(); g.translate(-w * 0.17, -d * 0.17); g.rotate(-Math.PI / 4);
+        drawIcon(g, 'police', w * 0.26); g.restore();
+        g.fillStyle = INK; for (let q = 0; q < 5; q++) g.fillRect(-w * 0.46 + q * w * 0.13, -d * 0.48, 5, d * 0.62);
+        g.save(); g.translate(-w * 0.17, -d * 0.17); g.rotate(-Math.PI / 4); g.font = font(w * 0.1, 900); g.fillStyle = INK; g.fillText('IN JAIL', 0, w * 0.24); g.restore();
+        g.font = font(w * 0.11, 900); g.fillStyle = INK; g.fillText('VISITING', -w * 0.05, d * 0.41);
+        g.save(); g.translate(w * 0.4, -d * 0.05); g.rotate(Math.PI / 2); g.fillText('JUST', 0, 0); g.restore();
       } else {
-        g.font = `${w * 0.42}px sans-serif`; g.fillText(big[1], 0, -d * 0.05);
-        g.font = `900 ${w * 0.12}px "Trebuchet MS", sans-serif`; g.fillStyle = b.type === 'gotojail' ? '#d8281f' : '#1b2b21'; g.fillText(big[0], 0, d * 0.33);
+        g.save(); g.rotate(-Math.PI / 4);
+        if (b.type === 'go') {
+          g.font = font(w * 0.085, 800); g.fillText('COLLECT ₥200 SALARY', 0, -w * 0.32); g.fillText('AS YOU PASS', 0, -w * 0.22);
+          g.font = font(w * 0.36, 900); g.lineWidth = w * 0.02; g.strokeStyle = '#7a120c'; g.strokeText('GO', 0, w * 0.04); g.fillStyle = '#d8281f'; g.fillText('GO', 0, w * 0.04);
+          g.restore();
+          g.fillStyle = '#d8281f'; g.beginPath();
+          g.moveTo(-w * 0.42, d * 0.38); g.lineTo(-w * 0.2, d * 0.28); g.lineTo(-w * 0.2, d * 0.34); g.lineTo(w * 0.36, d * 0.34); g.lineTo(w * 0.36, d * 0.42); g.lineTo(-w * 0.2, d * 0.42); g.lineTo(-w * 0.2, d * 0.48); g.closePath(); g.fill();
+        } else if (b.type === 'park') {
+          g.font = font(w * 0.13, 900); g.fillText('FREE', 0, -w * 0.3); drawIcon(g, 'car', w * 0.42); g.fillStyle = INK; g.font = font(w * 0.13, 900); g.fillText('PARKING', 0, w * 0.32);
+          g.restore();
+        } else {
+          g.font = font(w * 0.13, 900); g.fillStyle = '#d8281f'; g.fillText('GO TO', 0, -w * 0.33);
+          g.save(); g.translate(0, w * 0.02); drawIcon(g, 'police', w * 0.4); g.restore();
+          g.fillStyle = '#d8281f'; g.font = font(w * 0.13, 900); g.fillText('JAIL', 0, w * 0.34);
+          g.restore();
+        }
       }
     } else {
       const pad = w * 0.07;
       if (b.type === 'street') {
         g.fillStyle = GROUP_COLORS[b.g]; g.fillRect(-w / 2, -d / 2, w, d * 0.22);
         g.strokeRect(-w / 2, -d / 2, w, d * 0.22);
-        g.fillStyle = '#1b2b21';
+        g.fillStyle = INK;
         const f = fitText(g, name.replace('AVENUE', 'AVE.'), w - pad * 2, 3, 24);
-        const y0 = -d * 0.22 + (d * 0.06);
+        const y0 = -d * 0.22 + d * 0.06;
         f.lines.forEach((l, q) => g.fillText(l, 0, y0 + q * f.px * 1.1 + f.px * 0.7));
-        g.font = `900 ${w * 0.15}px "Trebuchet MS", sans-serif`; g.fillText('₥' + b.price, 0, d * 0.4);
+        g.font = font(w * 0.15, 900); g.fillText('₥' + b.price, 0, d * 0.4);
       } else {
-        g.fillStyle = '#1b2b21';
-        const icon = { rail: '🚂', util: i === 12 ? '💡' : '🚰', chance: '❓', chest: '🧰', tax: '💎' }[b.type];
         const f = fitText(g, name, w - pad * 2, 3, 22);
-        const top = -d * 0.4;
-        f.lines.forEach((l, q) => g.fillText(l, 0, top + q * f.px * 1.1 + f.px * 0.5));
-        g.font = `${w * 0.42}px sans-serif`;
-        if (b.type === 'chance') { g.fillStyle = '#f28c1e'; g.font = `900 ${w * 0.7}px "Trebuchet MS", sans-serif`; g.fillText('?', 0, d * 0.12); }
-        else g.fillText(icon, 0, d * 0.1);
-        if (b.price || b.amount) { g.fillStyle = '#1b2b21'; g.font = `900 ${w * 0.15}px "Trebuchet MS", sans-serif`; g.fillText('₥' + (b.price || b.amount), 0, d * 0.42); }
+        f.lines.forEach((l, q) => g.fillText(l, 0, -d * 0.4 + q * f.px * 1.1 + f.px * 0.5));
+        g.save(); g.translate(0, d * 0.08);
+        if (b.type === 'chance') drawIcon(g, 'chance', w * 0.55, { color: CHANCE_COLORS[i] || '#f28c1e' });
+        else if (b.type === 'chest') drawIcon(g, 'chest', w * 0.62);
+        else if (b.type === 'rail') drawIcon(g, 'rail', w * 0.58);
+        else if (b.type === 'util') drawIcon(g, i === 12 ? 'bulb' : 'tap', w * 0.6);
+        else if (b.type === 'tax') drawIcon(g, i === 38 ? 'ring' : 'diamond', w * 0.55);
+        g.restore();
+        g.fillStyle = INK;
+        if (b.price) { g.font = font(w * 0.15, 900); g.fillText('₥' + b.price, 0, d * 0.42); }
+        else if (b.amount) { g.font = font(w * 0.13, 900); g.fillText('PAY ₥' + b.amount, 0, d * 0.42); }
       }
     }
     g.restore();
   }
+  // lövhənin xarici kənarı
+  g.lineWidth = 10; g.strokeStyle = TILE_LINE; g.strokeRect(5, 5, S - 10, S - 10);
+  g.strokeRect(P(-E), P(-E), 2 * E * k, 2 * E * k);
   const tex = new THREE.CanvasTexture(cv);
   tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
-
-function windowTexture(tint) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  g.fillStyle = tint; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = 'rgba(30,60,90,.75)';
-  for (let y = 6; y < 64; y += 21) for (let x = 6; x < 64; x += 21) g.fillRect(x, y, 12, 14);
-  g.fillStyle = 'rgba(255,255,255,.35)';
-  for (let y = 6; y < 64; y += 21) for (let x = 6; x < 64; x += 21) g.fillRect(x, y, 12, 3);
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 function pipTexture(v) {
@@ -150,74 +281,6 @@ function pipTexture(v) {
   g.fillStyle = v === 1 ? '#d8281f' : '#1c1c1c';
   for (const p of P) { g.beginPath(); g.arc(30 + (p % 3) * 34, 30 + Math.floor(p / 3) * 34, v === 1 ? 14 : 10, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-// ---------- Fiqur modelləri ----------
-function buildToken(id, color) {
-  const g = new THREE.Group();
-  const dark = '#2b2b35';
-  switch (id) {
-    case 'hat':
-      g.add(cyl(0.36, 0.36, 0.06, dark, 0, 0.1, 0, 28), cyl(0.21, 0.23, 0.46, dark, 0, 0.35, 0, 28), cyl(0.235, 0.235, 0.09, '#d8281f', 0, 0.2, 0, 28));
-      break;
-    case 'car': {
-      g.add(box(0.74, 0.17, 0.34, color, 0, 0.2, 0), box(0.34, 0.15, 0.28, '#dff3ff', -0.05, 0.36, 0), box(0.1, 0.1, 0.4, dark, -0.34, 0.37, 0), box(0.2, 0.06, 0.3, '#fff', 0.22, 0.3, 0));
-      for (const [x, z] of [[0.24, 0.19], [0.24, -0.19], [-0.24, 0.19], [-0.24, -0.19]]) { const w = cyl(0.1, 0.1, 0.08, '#17171c', x, 0.12, z, 18); w.rotation.x = Math.PI / 2; g.add(w); }
-      break;
-    }
-    case 'cat': {
-      g.add(sph(0.24, '#e8a33d', 0, 0.3, 0, 1, 0.95, 1.25), sph(0.17, '#e8a33d', 0, 0.56, 0.24), cone(0.065, 0.13, '#e8a33d', -0.09, 0.73, 0.24, 4), cone(0.065, 0.13, '#e8a33d', 0.09, 0.73, 0.24, 4),
-        sph(0.025, '#111', -0.06, 0.58, 0.39), sph(0.025, '#111', 0.06, 0.58, 0.39), sph(0.02, '#e0489a', 0, 0.54, 0.41));
-      const tail = cyl(0.04, 0.03, 0.42, '#e8a33d', 0, 0.45, -0.34, 10); tail.rotation.x = -0.5; g.add(tail);
-      break;
-    }
-    case 'dog': {
-      g.add(box(0.28, 0.24, 0.56, '#c28a5a', 0, 0.34, 0), box(0.24, 0.22, 0.26, '#c28a5a', 0, 0.56, 0.3), box(0.12, 0.1, 0.14, '#e6c9a8', 0, 0.52, 0.45), sph(0.035, '#111', 0, 0.56, 0.53),
-        box(0.06, 0.17, 0.1, '#6b4326', -0.15, 0.58, 0.28), box(0.06, 0.17, 0.1, '#6b4326', 0.15, 0.58, 0.28));
-      for (const [x, z] of [[0.09, 0.2], [-0.09, 0.2], [0.09, -0.2], [-0.09, -0.2]]) g.add(cyl(0.045, 0.045, 0.22, '#c28a5a', x, 0.11, z, 10));
-      const tail = cyl(0.03, 0.025, 0.3, '#c28a5a', 0, 0.5, -0.33, 8); tail.rotation.x = -0.9; g.add(tail);
-      break;
-    }
-    case 'boot':
-      g.add(box(0.28, 0.56, 0.28, '#7a4a28', -0.1, 0.38, 0), box(0.52, 0.2, 0.3, '#7a4a28', 0.05, 0.17, 0), box(0.54, 0.07, 0.32, '#2b1a0d', 0.05, 0.05, 0), box(0.3, 0.07, 0.3, '#9a6538', -0.1, 0.68, 0));
-      break;
-    case 'ship': {
-      g.add(box(0.8, 0.18, 0.3, '#6b7a8c', 0, 0.2, 0), box(0.28, 0.18, 0.24, '#e8eef3', -0.05, 0.38, 0), cyl(0.07, 0.07, 0.24, color, -0.05, 0.58, 0), cyl(0.03, 0.03, 0.34, dark, 0.22, 0.36, 0));
-      g.children[g.children.length - 1].rotation.z = Math.PI / 2;
-      const bow = cone(0.15, 0.22, '#6b7a8c', 0.5, 0.2, 0, 4); bow.rotation.z = -Math.PI / 2; bow.rotation.y = Math.PI / 4; g.add(bow);
-      break;
-    }
-    case 'thimble': {
-      g.add(cyl(0.22, 0.27, 0.42, '#c9d3dc', 0, 0.27, 0, 28), mesh(new THREE.SphereGeometry(0.22, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#c9d3dc'), 0, 0.48, 0), mesh(new THREE.TorusGeometry(0.265, 0.03, 8, 28), mat('#8f9aa5'), 0, 0.07, 0));
-      g.children[2].rotation.x = Math.PI / 2;
-      for (let a = 0; a < 10; a++) for (const y of [0.3, 0.42, 0.54]) { const m = sph(0.018, '#6c7882', Math.cos(a * 0.628 + y * 3) * 0.225, y, Math.sin(a * 0.628 + y * 3) * 0.225); g.add(m); }
-      break;
-    }
-    case 'wheelbarrow': {
-      const tray = box(0.5, 0.16, 0.34, color, 0.04, 0.36, 0); tray.rotation.z = 0.12; g.add(tray);
-      const w = cyl(0.13, 0.13, 0.06, '#222', 0.3, 0.14, 0, 18); w.rotation.x = Math.PI / 2; g.add(w);
-      for (const z of [-0.12, 0.12]) { const h = box(0.38, 0.04, 0.04, '#8a5a30', -0.28, 0.3, z); h.rotation.z = -0.25; g.add(h); g.add(box(0.04, 0.2, 0.04, '#8a5a30', -0.14, 0.12, z)); }
-      break;
-    }
-    default: g.add(sph(0.25, color, 0, 0.3, 0));
-  }
-  // əsas disk (oyunçu rəngi)
-  const base = cyl(0.36, 0.38, 0.06, color, 0, 0.03, 0, 28);
-  const root = new THREE.Group(); root.add(base, g); g.position.y = 0.06;
-  root.scale.setScalar(0.95);
-  return root;
-}
-
-function buildHouse(hotel) {
-  const g = new THREE.Group();
-  if (hotel) {
-    g.add(box(0.46, 0.2, 0.17, '#d8281f', 0, 0.1, 0));
-    const roof = cone(0.17, 0.09, '#8f1710', 0, 0.245, 0, 4); roof.rotation.y = Math.PI / 4; roof.scale.set(1.9, 1, 0.7); g.add(roof);
-  } else {
-    g.add(box(0.17, 0.12, 0.17, '#2fa14a', 0, 0.06, 0));
-    const roof = cone(0.15, 0.1, '#1d6e32', 0, 0.17, 0, 4); roof.rotation.y = Math.PI / 4; g.add(roof);
-  }
-  return g;
 }
 
 // ---------- Əsas səhnə ----------
@@ -248,17 +311,10 @@ export function createScene(container, { onTile, sfx }) {
   scene.add(sun);
 
   // Yer, ot və ətraf
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 48), mat('#69b35b', { roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.36; ground.receiveShadow = true; scene.add(ground);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(10.5, 13.2, 64), mat('#5d6670', { roughness: 0.9 }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.34; ring.receiveShadow = true; scene.add(ring);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(140, 48), mat('#6fb55e', { roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.37; scene.add(ground);
   const r0 = rng(11);
-  for (let i = 0; i < 46; i++) {
-    const a = r0() * Math.PI * 2, rad = 15 + r0() * 22, s = 0.8 + r0() * 0.9;
-    const tr = new THREE.Group();
-    tr.add(cyl(0.12 * s, 0.16 * s, 0.7 * s, '#7a5230', 0, 0.35 * s - 0.36, 0, 8), cone(0.55 * s, 1.3 * s, r0() > 0.4 ? '#2f8f46' : '#3fa65a', 0, 1.15 * s - 0.36, 0, 9));
-    tr.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad); scene.add(tr);
-  }
+  scene.add(buildGround()); scene.add(buildSurroundings());
   const clouds = [];
   for (let i = 0; i < 9; i++) {
     const c = new THREE.Group(); const r = r0;
@@ -267,42 +323,13 @@ export function createScene(container, { onTile, sfx }) {
   }
 
   // Lövhə
-  const baseMat = mat('#2e4a35');
+  const baseMat = mat('#4a3b2a', { roughness: 0.7 });
   const base = mesh(new THREE.BoxGeometry(L + 0.4, 0.34, L + 0.4), baseMat, 0, -0.17, 0); scene.add(base);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(L, L), new THREE.MeshStandardMaterial({ map: makeBoardTexture(), roughness: 0.8 }));
   top.rotation.x = -Math.PI / 2; top.position.y = 0.002; top.receiveShadow = true; scene.add(top);
 
   // Şəhər
-  const city = new THREE.Group(); scene.add(city);
-  const rc = rng(7);
-  const palette = ['#bfd8ea', '#d9dee2', '#f2dcae', '#e9b3b3', '#c3dcb4', '#cdbfe8', '#a5c6e0', '#f0e6c8'];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      if (i === 0 && j === 0) continue;
-      const cx = sx * (0.95 + i * 0.92), cz = sz * (0.95 + j * 0.92);
-      const near = Math.hypot(cx, cz);
-      const roll = rc();
-      if (roll < 0.68) {
-        const w = 0.48 + rc() * 0.28, d = 0.48 + rc() * 0.28;
-        const h = (near < 2.3 ? 0.35 + rc() * 0.45 : 0.45 + rc() * 0.95);
-        const col = palette[Math.floor(rc() * palette.length)];
-        const tex = windowTexture(col); tex.repeat.set(Math.max(1, Math.round(w * 3)), Math.max(1, Math.round(h * 3.4)));
-        const side = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.15 });
-        const roofM = mat('#8d949b');
-        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roofM, roofM, side, side]);
-        b.position.set(cx, h / 2, cz); b.castShadow = b.receiveShadow = true; city.add(b);
-        if (rc() > 0.55) city.add(box(w * 0.4, 0.14, d * 0.4, '#6c737a', cx, h + 0.07, cz));
-      } else if (roll < 0.88) {
-        for (let q = 0; q < 3; q++) {
-          const s = 0.7 + rc() * 0.6;
-          const t = new THREE.Group(); t.add(cyl(0.05 * s, 0.07 * s, 0.3 * s, '#7a5230', 0, 0.15 * s, 0, 6), cone(0.26 * s, 0.6 * s, '#2f8f46', 0, 0.55 * s, 0, 8));
-          t.position.set(cx + (rc() - 0.5) * 0.5, 0, cz + (rc() - 0.5) * 0.5); t.children.forEach((m) => (m.castShadow = true)); city.add(t);
-        }
-      } else {
-        city.add(cyl(0.38, 0.38, 0.05, '#8fd3f0', cx, 0.03, cz, 24), cyl(0.42, 0.42, 0.04, '#d9d2bd', cx, 0.015, cz, 24));
-      }
-    }
-  }
+  scene.add(buildCity());
 
   // Dinamik qrup: sahiblik, evlər, girov
   const dyn = { owner: [], houses: [], mort: [] };

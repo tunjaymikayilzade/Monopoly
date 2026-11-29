@@ -79,6 +79,9 @@ const voiceBtns = () => voice.on
      <button class="rbtn" onclick="toggleVoice()">📴<small>Söhbətdən çıx</small></button>`
   : `<button class="rbtn" onclick="toggleVoice()">🎤<small>Səsli söhbət</small></button>`;
 
+// PWA: telefona tətbiq kimi quraşdırmaq üçün service worker
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
 // Brauzer səs üçün ilk toxunuşu gözləyir; düymələrə də kiçik klik səsi
 document.addEventListener('pointerdown', (e) => { unlock(); if (e.target.closest('.btn, .rbtn, .pcard, .x')) sfx.click(); });
 
