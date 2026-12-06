@@ -1,4 +1,4 @@
-﻿// Lokal test üçün sadə bot: node test/bot.mjs TEST1
+﻿// Simple bot for local testing: node test/bot.mjs TEST1
 const room = process.argv[2] || 'TEST1';
 const ws = new WebSocket(`ws://localhost:8787/ws/${room}`);
 let you = -1;

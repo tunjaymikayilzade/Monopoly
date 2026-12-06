@@ -1,4 +1,4 @@
-// Səsli söhbət: WebRTC (oyunçu ↔ oyunçu birbaşa). Server yalnız siqnal ötürür.
+// Voice chat: WebRTC (player ↔ player directly). The server only relays signaling.
 const ICE = { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }] };
 
 export function createVoice({ send, onChange, onSpeak }) {
@@ -60,7 +60,7 @@ export function createVoice({ send, onChange, onSpeak }) {
     } catch (e) { console.warn('voice', e); }
   }
 
-  // Hər vəziyyət yenilənməsində: kimlə bağlantı olmalıdır?
+  // On every state update: who should we be connected to?
   async function sync(S, me) {
     you = me;
     if (!on || !S) return;
@@ -68,7 +68,7 @@ export function createVoice({ send, onChange, onSpeak }) {
       if (i === you) return;
       const want = pl.voice && pl.online;
       if (!want) { closePeer(i); return; }
-      if (!peers.has(i) && you < i) { // aşağı nömrəli oyunçu təklif göndərir
+      if (!peers.has(i) && you < i) { // the lower-numbered player sends the offer
         const p = makePeer(i);
         try { const off = await p.pc.createOffer(); await p.pc.setLocalDescription(off); send({ t: 'rtc', to: i, data: { sdp: p.pc.localDescription } }); } catch (e) { console.warn(e); closePeer(i); }
       }
@@ -93,7 +93,7 @@ export function createVoice({ send, onChange, onSpeak }) {
   function setMic(b) { micOn = b; stream?.getAudioTracks().forEach((t) => (t.enabled = b)); onChange(); }
   function muteUser(i, m) { if (m) localMuted.add(i); else localMuted.delete(i); const p = peers.get(i); if (p?.audio) p.audio.muted = m; onChange(); }
 
-  // Kim danışır?
+  // Who is speaking?
   setInterval(() => {
     if (!on) return;
     const sp = new Set();

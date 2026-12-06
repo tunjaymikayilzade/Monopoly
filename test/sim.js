@@ -1,4 +1,4 @@
-﻿// Təsadüfi oyunçularla oyun məntiqinin dayanıqlıq testi
+﻿// Robustness test of the game logic with random players
 import { newGame, join, start, act } from '../public/game.js';
 import { BOARD } from '../public/board.js';
 

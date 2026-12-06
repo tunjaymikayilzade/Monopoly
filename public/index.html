@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="az">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Monopoly — Dostlarla</title>
+<title>Monopoly — With Friends</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#2f7a3a">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -19,17 +19,17 @@
 <div id="home" class="screen">
   <div class="homecard">
     <div class="logo">MONOPOLY</div>
-    <p class="sub">Dostlarınla onlayn oyna</p>
-    <label>Adın<input id="nameIn" maxlength="16" placeholder="Məs: Tuncay" autocomplete="off"></label>
-    <button id="createBtn" class="btn primary big">Yeni otaq yarat</button>
-    <div class="or">və ya</div>
+    <p class="sub">Play online with your friends</p>
+    <label>Your name<input id="nameIn" maxlength="16" placeholder="e.g. Alex" autocomplete="off"></label>
+    <button id="createBtn" class="btn primary big">Create a new room</button>
+    <div class="or">or</div>
     <div class="row">
-      <input id="codeIn" maxlength="8" placeholder="OTAQ KODU" autocomplete="off">
-      <button id="joinBtn" class="btn big">Qoşul</button>
+      <input id="codeIn" maxlength="8" placeholder="ROOM CODE" autocomplete="off">
+      <button id="joinBtn" class="btn big">Join</button>
     </div>
-    <div class="or">və ya eyni cihazda</div>
-    <button id="localBtn" class="btn big">📱 Bu cihazda oyna</button>
-    <button id="localResume" class="btn big hidden" style="margin-top:10px">▶ Yarımçıq oyunu davam et</button>
+    <div class="or">or on one device</div>
+    <button id="localBtn" class="btn big">📱 Play on this device</button>
+    <button id="localResume" class="btn big hidden" style="margin-top:10px">▶ Continue saved game</button>
     <div id="homeErr" class="err"></div>
   </div>
 </div>
@@ -43,7 +43,7 @@
     <div id="hud"><div class="status" id="status"></div><div id="cardbox"></div><div class="acts" id="acts"></div></div>
     <aside id="right"></aside>
   </div>
-  <div id="conn" class="hidden">Bağlantı kəsildi… yenidən qoşulur</div>
+  <div id="conn" class="hidden">Connection lost… reconnecting</div>
 </div>
 
 <div id="modal" class="overlay hidden"></div>

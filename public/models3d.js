@@ -1,12 +1,12 @@
-// Detallı 3D modellər: fiqurlar, ev/otel, şəhər. Hamısı kodla çəkilir (fayl/şəkil yoxdur).
-// Telefon yavaşlamasın deyə hər modelin eyni materialdakı hissələri bir mesh-ə birləşdirilir.
+// Detailed 3D models: tokens, houses/hotels and the city. Everything is built in code (no model or image files).
+// To keep phones fast, parts that share a material are merged into a single mesh.
 import * as THREE from 'three';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ---------- Materiallar (paylaşılır ki, birləşdirmə işləsin) ----------
+// ---------- Materials (shared so that merging works) ----------
 const matCache = new Map();
 export function M(color, o = {}) {
   const { map, ...rest } = o;
@@ -22,7 +22,7 @@ function add(g, geo, material, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
   g.add(m); return m;
 }
 
-// Qrupdakı bütün mesh-ləri materiala görə birləşdirir
+// Merges every mesh in a group by material
 export function mergeGroup(group, { cast = true, receive = true } = {}) {
   group.updateMatrixWorld(true);
   const inv = group.matrixWorld.clone().invert();
@@ -47,7 +47,7 @@ export function mergeGroup(group, { cast = true, receive = true } = {}) {
   return out;
 }
 
-// ---------- Fiqurlar (oyunçu rəngində) ----------
+// ---------- Tokens (in the player color) ----------
 function tokenParts(id, color) {
   const g = new THREE.Group();
   const main = M(color, { roughness: 0.32, metalness: 0.12 });
@@ -76,10 +76,10 @@ function tokenParts(id, color) {
       body.translate(0, 0, -0.1);
       add(g, body, main);
       add(g, new THREE.BoxGeometry(0.16, 0.04, 0.16), black, [-0.07, 0.24, 0]);           // oturacaq
-      add(g, new THREE.TorusGeometry(0.045, 0.01, 6, 16), black, [0.03, 0.27, 0], [0, Math.PI / 2, 0.5]); // sükan
-      add(g, new THREE.BoxGeometry(0.01, 0.07, 0.17), glass, [0.08, 0.255, 0], [0, 0, -0.5]); // şüşə
+      add(g, new THREE.TorusGeometry(0.045, 0.01, 6, 16), black, [0.03, 0.27, 0], [0, Math.PI / 2, 0.5]); // steering wheel
+      add(g, new THREE.BoxGeometry(0.01, 0.07, 0.17), glass, [0.08, 0.255, 0], [0, 0, -0.5]); // windshield
       add(g, new THREE.BoxGeometry(0.03, 0.06, 0.18), dark, [0.44, 0.14, 0]);              // radiator
-      for (const z of [0.142, -0.142]) add(g, new THREE.CylinderGeometry(0.055, 0.055, 0.01, 20), white, [-0.12, 0.17, z], [Math.PI / 2, 0, 0]); // nömrə dairəsi
+      for (const z of [0.142, -0.142]) add(g, new THREE.CylinderGeometry(0.055, 0.055, 0.01, 20), white, [-0.12, 0.17, z], [Math.PI / 2, 0, 0]); // number roundel
       add(g, new THREE.CylinderGeometry(0.018, 0.022, 0.3, 8), silver, [-0.05, 0.1, 0.15], [0, 0, Math.PI / 2]); // egzoz
       for (const [x, z] of [[0.26, 0.17], [0.26, -0.17], [-0.25, 0.17], [-0.25, -0.17]]) {
         add(g, new THREE.TorusGeometry(0.075, 0.035, 10, 20), black, [x, 0.11, z]);
@@ -198,15 +198,15 @@ export function buildToken(id, color) {
   const body = tokenParts(id, color);
   body.position.y = 0.065;
   body.scale.setScalar(TOKEN_SCALE[id] || 1);
-  if (['car', 'boot', 'ship', 'wheelbarrow'].includes(id)) body.rotation.y = 0.35; // yandan görünüş
-  else body.rotation.y = -0.25;                                                     // üz kameraya
+  if (['car', 'boot', 'ship', 'wheelbarrow'].includes(id)) body.rotation.y = 0.35; // side view
+  else body.rotation.y = -0.25;                                                     // face the camera
   root.add(body);
   const merged = mergeGroup(root);
   merged.scale.setScalar(0.95);
   return merged;
 }
 
-// ---------- Ev və otel ----------
+// ---------- Houses and hotels ----------
 function prism(w, h, len) {
   const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g;
@@ -235,8 +235,8 @@ export function buildHouse(hotel) {
   return mergeGroup(g);
 }
 
-// ---------- Şəhər ----------
-// Videodakı kimi: hər rəng qrupunun yanında o rəngdə məhəllə, künclərdə görməli yerlər, ortada park və zər meydanı.
+// ---------- City ----------
+// Each color group gets a district in its color, landmarks sit in the corners, and the park and dice plaza are in the middle.
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export const CITY = { ring: 3.95, ringW: 0.5, aveW: 0.5, plaza: 1.35, rail: 4.22, inner: 4.5, cell: 0.78 };
@@ -244,7 +244,7 @@ const SLOTS = [0.68, 1.5, 2.32, 3.14];
 const LANDMARK = { '1,1': 'stadium', '-1,1': 'ferris', '-1,-1': 'helitower', '1,-1': 'poolhotel' };
 const MONUMENT = { '1,1': 'whitecyl', '-1,1': 'fountain', '-1,-1': 'gov', '1,-1': 'helipad' };
 
-// Hüceyrələrin düzülüşü (həm 3D, həm də lövhə teksturası bunu istifadə edir)
+// Cell layout (used by both the 3D city and the board texture)
 export function cityLayout() {
   const cells = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const a of SLOTS) for (const b of SLOTS) {
@@ -266,7 +266,7 @@ export function cityLayout() {
   return cells;
 }
 
-// Hündürlük həddi: uzaq tərəfdəki binalar alçaq olsun ki, xanaları örtməsin
+// Height cap: buildings on the far side stay low so they do not hide the tiles
 const capAt = (x, z) => (0.7 + 0.9 * Math.min(1, Math.max(0, (z + 3.2) / 6.4))) * (Math.abs(x) > 2.8 ? 0.85 : 1);
 
 const texCache = new Map();
@@ -314,7 +314,7 @@ function prismGeo(w, h, len) {
   const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); return g;
 }
 
-// ---- Bina blokları ----
+// ---- Building blocks ----
 function block(g, x, z, w, d, h, color, { kind = 'win', roof = '#7d858c', y = 0, r = null } = {}) {
   add(g, facadeBox(w, h, d, kind === 'glass' ? 4 : 3), facadeMat(color, kind), [x, y + h / 2, z]);
   add(g, new THREE.BoxGeometry(w + 0.04, 0.035, d + 0.04), M(roof), [x, y + h + 0.017, z]);
@@ -372,7 +372,7 @@ function pitchedHouse(g, x, z, w, d, h, wall, roof, rotY = 0) {
   grp.position.set(x, 0, z); grp.rotation.y = rotY; g.add(grp);
 }
 
-// ---- Rəng məhəllələri ----
+// ---- Color districts ----
 const THEMES = {
   red(g, x, z, cap, r) {
     if (r() < 0.6) {
@@ -463,7 +463,7 @@ const THEMES = {
   },
 };
 
-// ---- Künclərdəki görməli yerlər ----
+// ---- Corner landmarks ----
 const LANDMARKS = {
   ferris(g, x, z) {
     const pink = M('#e0489a', { roughness: 0.35 }), white = M('#ffffff'), cy = 0.72, R = 0.55;
@@ -558,11 +558,11 @@ export function buildCity() {
     else if (c.kind === 'monument') MONUMENTS[c.theme](g, c.x, c.z);
     else if (c.kind === 'park') park(g, c.x, c.z, r);
   }
-  // fənərlər: prospektlər və halqa yol boyunca
+  // street lamps along the avenues and the ring road
   const pole = M('#3c4248', { metalness: 0.4 }), lamp = M('#fff1b8', { emissive: '#c9a640' });
   const lampAt = (x, z) => { add(g, new THREE.CylinderGeometry(0.01, 0.014, 0.3, 6), pole, [x, 0.15, z]); add(g, new THREE.SphereGeometry(0.026, 8, 6), lamp, [x, 0.31, z]); };
   for (const t of [1.9, 2.75, 3.4]) for (const s of [-1, 1]) for (const sd of [-0.29, 0.29]) { lampAt(sd, s * t); lampAt(s * t, sd); }
-  // halqa yolda maşınlar
+  // cars on the ring road
   const carCols = ['#d8281f', '#1f4fb4', '#ffd84a', '#ffffff', '#1fa24a', '#2b2b35', '#f28c1e'];
   const R = CITY.ring;
   for (let i = 0; i < 16; i++) {
@@ -577,7 +577,7 @@ export function buildCity() {
   return mergeGroup(g);
 }
 
-// ---------- Ətraf: yer, magistral, dəniz, zavodlar, ağaclar ----------
+// ---------- Surroundings: ground, highway, sea, factories, trees ----------
 const GROUND = 100, HWY = 11.6, SEA_X = 18;
 const inIndustry = (x, z) => x > -28 && x < -14 && z > 12 && z < 27;
 export function buildGround() {
@@ -588,22 +588,22 @@ export function buildGround() {
   const r = rng(3);
   for (let i = 0; i < 260; i++) { g.fillStyle = r() > 0.5 ? 'rgba(80,150,70,.35)' : 'rgba(140,200,110,.25)'; g.beginPath(); g.arc(r() * S, r() * S, 10 + r() * 60, 0, Math.PI * 2); g.fill(); }
   const rrect = (h, rad) => { g.beginPath(); g.roundRect(P(-h), P(-h), h * 2 * k, h * 2 * k, rad * k); };
-  // zavod sahəsi
+  // industrial area
   g.fillStyle = '#a3a39b'; g.fillRect(P(-28), P(12), 14 * k, 15 * k);
   g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; for (let x = -27; x < -15; x += 1.2) { g.beginPath(); g.moveTo(P(x), P(23)); g.lineTo(P(x), P(25.5)); g.stroke(); }
-  // magistrala çıxış
+  // highway exit
   g.strokeStyle = '#4f565d'; g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(P(-HWY + 2), P(HWY - 2)); g.lineTo(P(-18), P(18)); g.stroke();
-  // magistral (4 zolaq)
+  // highway (4 lanes)
   g.strokeStyle = '#4f565d'; g.lineWidth = 2.6 * k; rrect(HWY, 3.5); g.stroke();
   g.strokeStyle = '#ffffff'; g.lineWidth = 0.08 * k;
   for (const o of [-1.2, 1.2]) { rrect(HWY + o, 3.5 + o); g.stroke(); }
   g.setLineDash([0.7 * k, 0.7 * k]); for (const o of [-0.6, 0.6]) { rrect(HWY + o, 3.5 + o); g.stroke(); } g.setLineDash([]);
   g.strokeStyle = '#f2c94c'; g.lineWidth = 0.1 * k; rrect(HWY, 3.5); g.stroke();
-  // lövhə ətrafında dəmiryolu
+  // railway around the board
   g.strokeStyle = '#7a6248'; g.lineWidth = 0.55 * k; rrect(6.95, 0.8); g.stroke();
   g.strokeStyle = '#4a3a2a'; g.lineWidth = 0.45 * k; g.setLineDash([0.08 * k, 0.12 * k]); rrect(6.95, 0.8); g.stroke(); g.setLineDash([]);
   g.strokeStyle = '#c9ced3'; g.lineWidth = 0.05 * k; for (const o of [-0.1, 0.1]) { rrect(6.95 + o, 0.8 + o); g.stroke(); }
-  // çimərlik və dəniz
+  // beach and sea
   g.fillStyle = '#ecd9a0'; g.beginPath(); g.moveTo(P(SEA_X - 2.5), 0);
   for (let z = -GROUND / 2; z <= GROUND / 2; z += 2) g.lineTo(P(SEA_X - 2.5 + Math.sin(z * 0.3) * 0.5), P(z));
   g.lineTo(S, S); g.lineTo(S, 0); g.closePath(); g.fill();
@@ -623,10 +623,10 @@ export function buildGround() {
 export function buildSurroundings() {
   const g = new THREE.Group();
   const r = rng(11);
-  // dəniz parıltısı
+  // sea shine
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(40, GROUND), M('#3a9ad8', { roughness: 0.15, metalness: 0.15, transparent: true, opacity: 0.55 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(SEA_X + 21, -0.35, 0); g.add(sea);
-  // zavodlar
+  // factories
   const wall = M('#8f9aa5', { roughness: 0.8 }), roofM = M('#5b646d'), white = M('#e9ecef'), red = M('#d8281f');
   for (const [x, z, w, d] of [[-24, 15, 5, 3], [-18, 15.5, 3.5, 3]]) {
     add(g, new THREE.BoxGeometry(w, 1.2, d), wall, [x, 0.24, z]);
@@ -639,7 +639,7 @@ export function buildSurroundings() {
     add(g, new THREE.CylinderGeometry(0.9, 0.9, 1.3, 20), white, [x, 0.29, z]);
     add(g, new THREE.SphereGeometry(0.9, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), white, [x, 0.94, z]);
   }
-  // magistralda maşınlar
+  // cars on the highway
   const carCols = ['#d8281f', '#1f4fb4', '#ffd84a', '#ffffff', '#1fa24a', '#2b2b35', '#f28c1e'];
   for (let i = 0; i < 18; i++) {
     const side = i % 4, t = -7 + r() * 14, lane = [-0.9, -0.3, 0.3, 0.9][Math.floor(r() * 4)];
@@ -649,7 +649,7 @@ export function buildSurroundings() {
     add(car, new THREE.BoxGeometry(0.48, 0.2, 0.38), M('#bfe4f5', { roughness: 0.1 }), [-0.05, 0.34, 0]);
     car.position.set(x, -0.36, z); car.rotation.y = ry; g.add(car);
   }
-  // ağaclar (yol, dəniz, zavod və lövhədən kənarda)
+  // trees (away from roads, sea, factories and the board)
   let n = 0;
   for (let i = 0; i < 600 && n < 110; i++) {
     const x = (r() - 0.5) * 80, z = (r() - 0.5) * 80;

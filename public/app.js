@@ -4,7 +4,7 @@ import { sfx, unlock, isMuted, setMuted } from './sound.js';
 import { createVoice } from './voice.js';
 import { newGame, join as gJoin, setToken as gSetToken, start as gStart, act as gAct } from './game.js';
 
-// ---------- Bir cihazda oyun (server lazım deyil) ----------
+// ---------- Play on this device (no server needed) ----------
 let localMode = false, localS = null, setup = null;
 const LOCAL_KEY = 'mono_local';
 const saveLocal = () => { try { if (localS && localS.phase === 'play') localStorage.setItem(LOCAL_KEY, JSON.stringify(localS)); else localStorage.removeItem(LOCAL_KEY); } catch {} };
@@ -29,7 +29,7 @@ function localSend(o) {
 }
 function startLocal(list) {
   localMode = true; localS = newGame('LOCAL');
-  list.forEach((p, i) => { gJoin(localS, 'local' + i, p.name || 'Oyunçu ' + (i + 1)); gSetToken(localS, i, p.token); });
+  list.forEach((p, i) => { gJoin(localS, 'local' + i, p.name || 'Player ' + (i + 1)); gSetToken(localS, i, p.token); });
   gStart(localS, 0); localEmit();
 }
 function resumeLocal() { localMode = true; localS = loadLocal(); localEmit(); }
@@ -38,21 +38,21 @@ function renderLocalSetup() {
   const used = new Set(setup.map((p) => p.token));
   $('#lobby').innerHTML = `<div class="lobcard">
     <div class="logo">MONOPOLY</div>
-    <p class="sub">Bir cihazda növbə ilə oyna (2–8 nəfər)</p>
-    <div class="plist">${setup.map((p, i) => { const t = tokOf(p.token); return `<div class="pl"><button class="tk" style="border-color:${t.color}" title="Fiquru dəyiş" onclick="localTok(${i})">${t.icon}</button><input class="lname" maxlength="16" value="${esc(p.name)}" oninput="setup[${i}].name=this.value" placeholder="Oyunçu ${i + 1}">${setup.length > 2 ? `<button class="x" onclick="localDel(${i})">✕</button>` : ''}</div>`; }).join('')}</div>
-    <div class="share" style="gap:8px"><button class="btn" onclick="localAdd()" ${setup.length >= TOKENS.length ? 'disabled' : ''}>＋ Oyunçu əlavə et</button></div>
-    <button class="btn primary big" onclick="localGo()">Oyunu başlat</button>
-    <button class="btn big" style="margin-top:10px" onclick="location.reload()">← Geri</button></div>`;
+    <p class="sub">Pass and play on one device (2–8 players)</p>
+    <div class="plist">${setup.map((p, i) => { const t = tokOf(p.token); return `<div class="pl"><button class="tk" style="border-color:${t.color}" title="Change token" onclick="localTok(${i})">${t.icon}</button><input class="lname" maxlength="16" value="${esc(p.name)}" oninput="setup[${i}].name=this.value" placeholder="Player ${i + 1}">${setup.length > 2 ? `<button class="x" onclick="localDel(${i})">✕</button>` : ''}</div>`; }).join('')}</div>
+    <div class="share" style="gap:8px"><button class="btn" onclick="localAdd()" ${setup.length >= TOKENS.length ? 'disabled' : ''}>＋ Add player</button></div>
+    <button class="btn primary big" onclick="localGo()">Start game</button>
+    <button class="btn big" style="margin-top:10px" onclick="location.reload()">← Back</button></div>`;
 }
 window.setup = null;
 window.localTok = (i) => { const used = new Set(setup.map((p) => p.token)); const idx = TOKENS.findIndex((t) => t.id === setup[i].token); for (let k = 1; k <= TOKENS.length; k++) { const t = TOKENS[(idx + k) % TOKENS.length]; if (!used.has(t.id)) { setup[i].token = t.id; break; } } renderLocalSetup(); };
 window.localAdd = () => { const used = new Set(setup.map((p) => p.token)); const t = TOKENS.find((x) => !used.has(x.id)); if (t) setup.push({ name: '', token: t.id }); renderLocalSetup(); };
 window.localDel = (i) => { setup.splice(i, 1); renderLocalSetup(); };
-window.localGo = () => { setup.forEach((p, i) => { if (!p.name.trim()) p.name = 'Oyunçu ' + (i + 1); }); startLocal(setup); };
-window.exitLocal = () => { if (confirm('Menyuya qayıtmaq istəyirsən? Oyun saxlanılır, sonra davam edə bilərsən.')) location.reload(); };
+window.localGo = () => { setup.forEach((p, i) => { if (!p.name.trim()) p.name = 'Player ' + (i + 1); }); startLocal(setup); };
+window.exitLocal = () => { if (confirm('Back to the menu? Your game is saved and you can continue later.')) location.reload(); };
 window.localNewAfter = () => { try { localStorage.removeItem(LOCAL_KEY); } catch {} location.reload(); };
 
-// ---------- Səsli söhbət ----------
+// ---------- Voice chat ----------
 let speaking = new Set();
 const voice = createVoice({
   send: (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); },
@@ -69,20 +69,20 @@ function applySpeaking() {
 window.toggleVoice = async () => {
   if (voice.on) { voice.leave(); return; }
   const ok = await voice.join();
-  if (!ok) toast('Mikrofona icazə verilmədi');
-  else { toast('Səsli söhbətə qoşuldun'); $('#toast').lastChild.style.background = '#2fa14a'; if (S) voice.sync(S, you); }
+  if (!ok) toast('Microphone permission was denied');
+  else { toast('You joined voice chat'); $('#toast').lastChild.style.background = '#2fa14a'; if (S) voice.sync(S, you); }
 };
 window.toggleMic = () => voice.setMic(!voice.micOn);
 window.muteUser = (i) => voice.muteUser(i, !voice.isMuted(i));
 const voiceBtns = () => voice.on
-  ? `<button class="rbtn" onclick="toggleMic()">${voice.micOn ? '🎙️' : '🔇'}<small>${voice.micOn ? 'Mikrofon' : 'Səssiz'}</small></button>
-     <button class="rbtn" onclick="toggleVoice()">📴<small>Söhbətdən çıx</small></button>`
-  : `<button class="rbtn" onclick="toggleVoice()">🎤<small>Səsli söhbət</small></button>`;
+  ? `<button class="rbtn" onclick="toggleMic()">${voice.micOn ? '🎙️' : '🔇'}<small>${voice.micOn ? 'Mic' : 'Muted'}</small></button>
+     <button class="rbtn" onclick="toggleVoice()">📴<small>Leave voice</small></button>`
+  : `<button class="rbtn" onclick="toggleVoice()">🎤<small>Voice chat</small></button>`;
 
-// PWA: telefona tətbiq kimi quraşdırmaq üçün service worker
+// PWA: service worker so the game can be installed as an app
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
-// Brauzer səs üçün ilk toxunuşu gözləyir; düymələrə də kiçik klik səsi
+// Browsers need a first tap before playing audio; buttons also get a small click sound
 document.addEventListener('pointerdown', (e) => { unlock(); if (e.target.closest('.btn, .rbtn, .pcard, .x')) sfx.click(); });
 
 const $ = (q) => document.querySelector(q);
@@ -104,11 +104,11 @@ if (urlRoom) $('#codeIn').value = urlRoom.toUpperCase();
 
 function goRoom(c) {
   const name = $('#nameIn').value.trim();
-  if (!name) { $('#homeErr').textContent = 'Adını yaz'; return; }
+  if (!name) { $('#homeErr').textContent = 'Enter your name'; return; }
   myName = name;
   try { localStorage.setItem('mono_name', name); } catch {}
   code = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!code) { $('#homeErr').textContent = 'Otaq kodunu yaz'; return; }
+  if (!code) { $('#homeErr').textContent = 'Enter a room code'; return; }
   history.replaceState(null, '', '?room=' + code);
   connect();
 }
@@ -127,8 +127,8 @@ function connect() {
   ws = new WebSocket(`${proto}://${location.host}/ws/${code}`);
   ws.onopen = () => {
     $('#conn').classList.add('hidden'); send({ t: 'hello', id: myId, name: myName });
-    if (voice.on) send({ t: 'voice', on: true }); // yenidən qoşulanda səsli statusu bərpa et
-    // "ping" mətni Cloudflare tərəfindən DO-nu oyatmadan cavablanır (limitə təsir etmir)
+    if (voice.on) send({ t: 'voice', on: true }); // restore voice status after reconnecting
+    // "ping" is answered by Cloudflare without waking the Durable Object (does not count against limits)
     clearInterval(pingTimer); pingTimer = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 40000);
   };
   ws.onmessage = (e) => {
@@ -156,7 +156,7 @@ function toast(m) {
 let lastRoll = null, lastCard = null, scene = null;
 let lastEv = null;
 
-// Fiqurlar yeriyib bitənə qədər gözlə, sonra səs/kart göstər
+// Wait until tokens finish walking, then play the sound / show the card
 function afterWalk(fn, tries = 60) {
   if (!scene || !scene.busy || tries <= 0) return fn();
   setTimeout(() => afterWalk(fn, tries - 1), 100);
@@ -205,7 +205,7 @@ function showScreen(n) {
 function showCard(c) {
   const el = $('#cardpop');
   el.className = c.deck;
-  el.innerHTML = `<small>${c.deck === 'chance' ? 'Şans' : 'Community Chest'} · ${esc(S.players[c.pi].name)}</small>${esc(c.text)}`;
+  el.innerHTML = `<small>${c.deck === 'chance' ? 'Chance' : 'Community Chest'} · ${esc(S.players[c.pi].name)}</small>${esc(c.text)}`;
   clearTimeout(showCard.t);
   showCard.t = setTimeout(() => el.classList.add('hidden'), 4200);
 }
@@ -218,13 +218,13 @@ function renderLobby() {
   <div class="lobcard">
     <div class="logo">MONOPOLY</div>
     <div class="code">${S.code}</div>
-    <div class="share"><input readonly value="${link}" id="lnk"><button class="btn" id="cp">Kopyala</button></div>
+    <div class="share"><input readonly value="${link}" id="lnk"><button class="btn" id="cp">Copy</button></div>
     <div class="plist">${S.players.map((p) => { const t = tokOf(p.token); return `<div class="pl" data-i="${S.players.indexOf(p)}"><span class="tk" style="border-color:${t.color}">${t.icon}</span>${esc(p.name)}<small>${p.voice ? '🎙️ ' : ''}${p.online ? '🟢' : '⚪'} ${t.name}</small></div>`; }).join('')}</div>
-    ${me ? `<div class="share" style="gap:8px">${voice.on ? `<button class="btn" onclick="toggleMic()">${voice.micOn ? '🎙️ Mikrofon açıq' : '🔇 Mikrofon bağlı'}</button><button class="btn" onclick="toggleVoice()">📴 Söhbətdən çıx</button>` : '<button class="btn" onclick="toggleVoice()">🎤 Səsli söhbətə qoşul</button>'}</div>` : ''}
-    ${me ? `<b>Fiqurunu seç</b><div class="tokpick">${TOKENS.map((t) => `<button data-t="${t.id}" title="${t.name}" class="${me.token === t.id ? 'sel' : ''}" ${S.players.some((p, i) => i !== you && p.token === t.id) ? 'disabled' : ''}>${t.icon}</button>`).join('')}</div>` : '<p>Oyun artıq başlayıb.</p>'}
-    ${isHost ? `<button class="btn primary big" id="startBtn" ${S.players.length < 2 ? 'disabled' : ''}>Oyunu başlat (${S.players.length} oyunçu)</button>` : '<p style="text-align:center;color:#667">Hostun oyunu başlatmasını gözləyirik…</p>'}
+    ${me ? `<div class="share" style="gap:8px">${voice.on ? `<button class="btn" onclick="toggleMic()">${voice.micOn ? '🎙️ Mic on' : '🔇 Mic off'}</button><button class="btn" onclick="toggleVoice()">📴 Leave voice</button>` : '<button class="btn" onclick="toggleVoice()">🎤 Join voice chat</button>'}</div>` : ''}
+    ${me ? `<b>Pick your token</b><div class="tokpick">${TOKENS.map((t) => `<button data-t="${t.id}" title="${t.name}" class="${me.token === t.id ? 'sel' : ''}" ${S.players.some((p, i) => i !== you && p.token === t.id) ? 'disabled' : ''}>${t.icon}</button>`).join('')}</div>` : '<p>The game has already started.</p>'}
+    ${isHost ? `<button class="btn primary big" id="startBtn" ${S.players.length < 2 ? 'disabled' : ''}>Start game (${S.players.length} players)</button>` : '<p style="text-align:center;color:#667">Waiting for the host to start the game…</p>'}
   </div>`;
-  $('#cp').onclick = () => { navigator.clipboard?.writeText(link); toast('Link kopyalandı'); $('#toast').lastChild.style.background = '#2fa14a'; };
+  $('#cp').onclick = () => { navigator.clipboard?.writeText(link); toast('Link copied'); $('#toast').lastChild.style.background = '#2fa14a'; };
   document.querySelectorAll('.tokpick button').forEach((b) => (b.onclick = () => send({ t: 'token', token: b.dataset.t })));
   const sb = $('#startBtn'); if (sb) sb.onclick = () => send({ t: 'start' });
 }
@@ -239,28 +239,28 @@ function renderCenter() {
   const cp = S.players[S.turn], mine = S.turn === you;
   const st = $('#status'), acts = $('#acts'), cb = $('#cardbox');
   let status = '', a = '', card = '';
-  if (S.phase === 'over') status = `🏆 ${esc(S.players[S.winner].name)} qalib!`;
+  if (S.phase === 'over') status = `🏆 ${esc(S.players[S.winner].name)} wins!`;
   else if (S.step === 'roll') {
     if (mine) {
       if (cp.jail) {
-        status = `Həbsdəsən (${cp.jt}/3 cəhd)`;
-        a = `<button class="btn primary rollbtn" onclick="act('roll')">🎲 Zər at</button><button class="btn" onclick="act('payJail')" ${cp.money < 50 ? 'disabled' : ''}>${money(50)} ver</button>${cp.jc ? `<button class="btn" onclick="act('jailCard')">🎫 Kart</button>` : ''}`;
-      } else { status = localMode ? `${esc(cp.name)} — ${S.dbl ? 'cüt! yenə at' : 'növbə səndədir'}` : S.dbl ? 'Cüt atdın! Yenə at' : 'Sənin növbəndir'; a = `<button class="btn primary rollbtn" onclick="act('roll')">🎲 Zər at</button>`; }
-    } else status = `${esc(cp.name)} zər atmağa hazırlaşır…`;
+        status = `You are in jail (attempt ${cp.jt}/3)`;
+        a = `<button class="btn primary rollbtn" onclick="act('roll')">🎲 Roll dice</button><button class="btn" onclick="act('payJail')" ${cp.money < 50 ? 'disabled' : ''}>Pay ${money(50)}</button>${cp.jc ? `<button class="btn" onclick="act('jailCard')">🎫 Use card</button>` : ''}`;
+      } else { status = localMode ? `${esc(cp.name)} — ${S.dbl ? 'doubles! roll again' : 'your turn'}` : S.dbl ? 'Doubles! Roll again' : 'Your turn'; a = `<button class="btn primary rollbtn" onclick="act('roll')">🎲 Roll dice</button>`; }
+    } else status = `${esc(cp.name)} is about to roll…`;
   } else if (S.step === 'buy') {
     const b = BOARD[S.buy];
     if (mine) {
-      status = `${esc(b.name)} — almaq istəyirsən?`;
+      status = `Buy ${esc(b.name)}?`;
       card = miniCard(S.buy);
-      a = `<button class="btn green" onclick="act('buy')" ${cp.money < b.price ? 'disabled' : ''}>Al ${money(b.price)}</button><button class="btn dark" onclick="act('decline')">Almıram</button>`;
-    } else { status = `${esc(cp.name)} ${esc(b.name)} haqqında qərar verir…`; card = miniCard(S.buy); }
+      a = `<button class="btn green" onclick="act('buy')" ${cp.money < b.price ? 'disabled' : ''}>Buy ${money(b.price)}</button><button class="btn dark" onclick="act('decline')">Don't buy</button>`;
+    } else { status = `${esc(cp.name)} is deciding on ${esc(b.name)}…`; card = miniCard(S.buy); }
   }
   else if (S.step === 'debt') {
-    if (mine) { status = `Borcun ${money(S.debt.amount)}! Mülk sat / girov qoy`; a = `<button class="btn" onclick="openModal('manage')">🏠 Mülklərim</button><button class="btn primary" onclick="if(confirm('İflas etmək istəyirsən?'))act('bankrupt')">💥 İflas</button>`; }
-    else status = `${esc(cp.name)} borc ödəməyə çalışır…`;
+    if (mine) { status = `You owe ${money(S.debt.amount)}! Sell or mortgage property`; a = `<button class="btn" onclick="openModal('manage')">🏠 My properties</button><button class="btn primary" onclick="if(confirm('Declare bankruptcy?'))act('bankrupt')">💥 Bankrupt</button>`; }
+    else status = `${esc(cp.name)} is trying to pay a debt…`;
   } else if (S.step === 'end') {
-    if (mine) { status = 'Növbəni bitir və ya mülklərini idarə et'; a = `<button class="btn primary rollbtn" onclick="act('endTurn')">Növbəni bitir ➜</button>`; }
-    else status = `${esc(cp.name)} növbəsini tamamlayır…`;
+    if (mine) { status = 'End your turn or manage your properties'; a = `<button class="btn primary rollbtn" onclick="act('endTurn')">End turn ➜</button>`; }
+    else status = `${esc(cp.name)} is finishing their turn…`;
   }
   st.innerHTML = status; acts.innerHTML = a; cb.innerHTML = card;
 }
@@ -268,25 +268,25 @@ function renderCenter() {
 function miniCard(i) {
   const b = BOARD[i];
   const color = GROUP_COLORS[b.g] || '#ddd';
-  return `<div class="minicard"><div class="hd" style="background:${color};color:${['yellow', 'lblue'].includes(b.g) ? '#111' : '#fff'}">${esc(b.name)}</div><div class="bd"><b>${money(b.price)}</b>${b.rents ? ` · kirayə ${money(b.rents[0])}` : ''}</div></div>`;
+  return `<div class="minicard"><div class="hd" style="background:${color};color:${['yellow', 'lblue'].includes(b.g) ? '#111' : '#fff'}">${esc(b.name)}</div><div class="bd"><b>${money(b.price)}</b>${b.rents ? ` · rent ${money(b.rents[0])}` : ''}</div></div>`;
 }
 
 function renderSide() {
   const left = $('#left');
   const hasTrade = S.trade && S.trade.to === you;
   left.innerHTML = `
-    <button class="rbtn ${hasTrade ? 'alert' : ''}" onclick="openModal('trade')">🤝<small>Mübadilə</small></button>
-    <button class="rbtn" onclick="openModal('manage')">🏠<small>Mülklər</small></button>
-    <button class="rbtn" onclick="toggleView()">🎥<small>Kamera</small></button>
-    <button class="rbtn" onclick="toggleMute()">${isMuted() ? '🔇' : '🔊'}<small>Effekt</small></button>
-    ${localMode ? '<button class="rbtn" onclick="exitLocal()">🚪<small>Menyu</small></button>' : you >= 0 ? voiceBtns() : ''}`;
+    <button class="rbtn ${hasTrade ? 'alert' : ''}" onclick="openModal('trade')">🤝<small>Trade</small></button>
+    <button class="rbtn" onclick="openModal('manage')">🏠<small>Properties</small></button>
+    <button class="rbtn" onclick="toggleView()">🎥<small>Camera</small></button>
+    <button class="rbtn" onclick="toggleMute()">${isMuted() ? '🔇' : '🔊'}<small>Sound</small></button>
+    ${localMode ? '<button class="rbtn" onclick="exitLocal()">🚪<small>Menu</small></button>' : you >= 0 ? voiceBtns() : ''}`;
   $('#right').innerHTML = S.players.map((p, i) => {
     const t = tokOf(p.token);
     const owned = Object.entries(S.props).filter(([, pr]) => pr.o === i).sort((a, b) => a[0] - b[0]);
     return `<div class="pcard ${S.turn === i && S.phase === 'play' ? 'turn' : ''} ${p.out ? 'out' : ''}" data-i="${i}" style="--c:${t.color}" onclick="openModal('player',${i})">
       <div class="tk">${t.icon}</div>
-      <div class="nm2">${esc(p.name)}${i === you ? ' <span class="tag">sən</span>' : ''}${!p.online ? ' <span class="tag">oflayn</span>' : ''}${p.jail ? ' <span class="tag">🚔</span>' : ''}${p.jc ? ` <span class="tag">🎫${p.jc}</span>` : ''}${p.voice ? ` <span class="tag">${i === you && !voice.micOn ? '🔇' : voice.isMuted(i) ? '🔈✖' : '🎙️'}</span>` : ''}</div>
-      <div class="mn">${p.out ? 'İflas' : money(p.money)}</div>
+      <div class="nm2">${esc(p.name)}${i === you ? ' <span class="tag">you</span>' : ''}${!p.online ? ' <span class="tag">offline</span>' : ''}${p.jail ? ' <span class="tag">🚔</span>' : ''}${p.jc ? ` <span class="tag">🎫${p.jc}</span>` : ''}${p.voice ? ` <span class="tag">${i === you && !voice.micOn ? '🔇' : voice.isMuted(i) ? '🔈✖' : '🎙️'}</span>` : ''}</div>
+      <div class="mn">${p.out ? 'Bankrupt' : money(p.money)}</div>
       <div class="dots">${owned.map(([pos, pr]) => `<i class="${pr.m ? 'm' : ''}" style="background:${GROUP_COLORS[BOARD[pos].g]}"></i>`).join('')}</div>
     </div>`;
   }).join('');
@@ -294,20 +294,20 @@ function renderSide() {
 }
 
 
-// ---------- Auto overlays (təklif, qalib) ----------
+// ---------- Auto overlays (trade offer, winner) ----------
 function renderAuto() {
   const el = $('#auto');
   let html = '';
   if (S.phase === 'over') {
-    html = `<div class="mbox win"><div class="big">🏆</div><h1>${esc(S.players[S.winner].name)} qalib gəldi!</h1>${isHost ? '<button class="btn primary big" onclick="act(\'rematch\')">Yenidən oyna</button>' : '<p>Hostun yenidən başlatmasını gözlə</p>'}</div>`;
+    html = `<div class="mbox win"><div class="big">🏆</div><h1>${esc(S.players[S.winner].name)} wins!</h1>${isHost ? '<button class="btn primary big" onclick="act(\'rematch\')">Play again</button>' : '<p>Waiting for the host to start a new game</p>'}</div>`;
   } else if (S.trade && (localMode || S.trade.to === you || S.trade.from === you)) {
     const t = S.trade, A = S.players[t.from], B = S.players[t.to];
-    const tv = localMode ? t.to : you; // bir cihazda: cavab verən təklif alan oyunçudur
+    const tv = localMode ? t.to : you; // on one device the player receiving the offer answers
     const side = (o) => [o.money ? money(o.money) : '', ...o.props.map((p) => BOARD[p].name), o.jc ? `🎫×${o.jc}` : ''].filter(Boolean).join(', ') || '—';
-    html = `<div class="mbox"><h2>🤝 Mübadilə təklifi</h2>
-      <p><b>${esc(A.name)}</b> verir:<br>${esc(side(t.give))}</p>
-      <p><b>${esc(B.name)}</b> verir:<br>${esc(side(t.get))}</p>${localMode ? `<p style="text-align:center"><b>${esc(B.name)}</b>, cihazı götür və cavab ver.</p>` : ''}
-      <div class="acts" style="display:flex;gap:8px">${t.to === tv ? '<button class="btn green" onclick="act(\'tradeAccept\')">Qəbul et</button><button class="btn primary" onclick="act(\'tradeReject\')">Rədd et</button>' : '<span>Cavab gözlənilir…</span><button class="btn" onclick="act(\'tradeReject\')">Geri çək</button>'}</div></div>`;
+    html = `<div class="mbox"><h2>🤝 Trade offer</h2>
+      <p><b>${esc(A.name)}</b> gives:<br>${esc(side(t.give))}</p>
+      <p><b>${esc(B.name)}</b> gives:<br>${esc(side(t.get))}</p>${localMode ? `<p style="text-align:center"><b>${esc(B.name)}</b>, take the device and answer.</p>` : ''}
+      <div class="acts" style="display:flex;gap:8px">${t.to === tv ? '<button class="btn green" onclick="act(\'tradeAccept\')">Accept</button><button class="btn primary" onclick="act(\'tradeReject\')">Decline</button>' : '<span>Waiting for an answer…</span><button class="btn" onclick="act(\'tradeReject\')">Withdraw</button>'}</div></div>`;
   }
   el.innerHTML = html;
   el.classList.toggle('hidden', !html);
@@ -323,12 +323,12 @@ function deed(i) {
   const dark = !['yellow', 'lblue', 'util'].includes(b.g);
   let body = '';
   if (b.type === 'street') {
-    body = `<div><span>Kirayə</span><b>${money(b.rents[0])}</b></div>` + b.rents.slice(1, 5).map((r, k) => `<div><span>${k + 1} ev</span><b>${money(r)}</b></div>`).join('') + `<div><span>Otel</span><b>${money(b.rents[5])}</b></div><hr><div><span>Ev qiyməti</span><b>${money(b.hc)}</b></div>`;
-  } else if (b.type === 'rail') body = '<div><span>1 dəmiryolu</span><b>₥25</b></div><div><span>2</span><b>₥50</b></div><div><span>3</span><b>₥100</b></div><div><span>4</span><b>₥200</b></div>';
-  else if (b.type === 'util') body = '<div>1 şirkət: zər × 4</div><div>2 şirkət: zər × 10</div>';
+    body = `<div><span>Rent</span><b>${money(b.rents[0])}</b></div>` + b.rents.slice(1, 5).map((r, k) => `<div><span>${k + 1} ${k ? 'houses' : 'house'}</span><b>${money(r)}</b></div>`).join('') + `<div><span>Hotel</span><b>${money(b.rents[5])}</b></div><hr><div><span>House cost</span><b>${money(b.hc)}</b></div>`;
+  } else if (b.type === 'rail') body = '<div><span>1 railroad</span><b>₥25</b></div><div><span>2</span><b>₥50</b></div><div><span>3</span><b>₥100</b></div><div><span>4</span><b>₥200</b></div>';
+  else if (b.type === 'util') body = '<div>1 utility: dice × 4</div><div>2 utilities: dice × 10</div>';
   else body = `<div>${esc(b.name)}</div>`;
   const pr = S.props[i];
-  return `<div class="deed"><div class="hd" style="background:${color};color:${dark ? '#fff' : '#111'}">${esc(b.name)}</div><div class="bd">${body}${b.price ? `<hr><div><span>Qiymət</span><b>${money(b.price)}</b></div><div><span>Girov</span><b>${money(b.price / 2)}</b></div>` : ''}${pr ? `<hr><div><span>Sahib</span><b>${esc(S.players[pr.o].name)}${pr.m ? ' (girov)' : ''}</b></div>` : ''}</div></div>`;
+  return `<div class="deed"><div class="hd" style="background:${color};color:${dark ? '#fff' : '#111'}">${esc(b.name)}</div><div class="bd">${body}${b.price ? `<hr><div><span>Price</span><b>${money(b.price)}</b></div><div><span>Mortgage</span><b>${money(b.price / 2)}</b></div>` : ''}${pr ? `<hr><div><span>Owner</span><b>${esc(S.players[pr.o].name)}${pr.m ? ' (mortgaged)' : ''}</b></div>` : ''}</div></div>`;
 }
 
 function renderModal(fresh) {
@@ -339,9 +339,9 @@ function renderModal(fresh) {
     el.innerHTML = `<div class="mbox" style="width:min(340px,100%)">${head(esc(BOARD[modal.arg].name))}${deed(modal.arg)}</div>`;
   } else if (modal.type === 'player') {
     const p = S.players[modal.arg];
-    el.innerHTML = `<div class="mbox">${head(`${tokOf(p.token).icon} ${esc(p.name)} — ${money(p.money)}`)}${propRows(modal.arg, false)}${modal.arg !== you && !p.out && you >= 0 ? `<button class="btn dark" onclick="openModal('trade',${modal.arg})">🤝 Mübadilə təklif et</button>` : ''}${modal.arg !== you && p.voice && voice.on ? ` <button class="btn" onclick="muteUser(${modal.arg})">${voice.isMuted(modal.arg) ? '🔊 Səsini aç' : '🔈 Səsini bağla'}</button>` : ''}</div>`;
+    el.innerHTML = `<div class="mbox">${head(`${tokOf(p.token).icon} ${esc(p.name)} — ${money(p.money)}`)}${propRows(modal.arg, false)}${modal.arg !== you && !p.out && you >= 0 ? `<button class="btn dark" onclick="openModal('trade',${modal.arg})">🤝 Propose a trade</button>` : ''}${modal.arg !== you && p.voice && voice.on ? ` <button class="btn" onclick="muteUser(${modal.arg})">${voice.isMuted(modal.arg) ? '🔊 Unmute' : '🔈 Mute'}</button>` : ''}</div>`;
   } else if (modal.type === 'manage') {
-    el.innerHTML = `<div class="mbox">${head('🏠 Mülklərim — ' + money(S.players[you].money))}${propRows(you, true)}${S.phase === 'play' && !S.players[you].out ? `<hr><button class="btn primary sm" onclick="if(confirm('Həqiqətən iflas etmək istəyirsən?')){act('bankrupt');closeModal()}">💥 Təslim ol</button>` : ''}</div>`;
+    el.innerHTML = `<div class="mbox">${head('🏠 My properties — ' + money(S.players[you].money))}${propRows(you, true)}${S.phase === 'play' && !S.players[you].out ? `<hr><button class="btn primary sm" onclick="if(confirm('Do you really want to declare bankruptcy?')){act('bankrupt');closeModal()}">💥 Give up</button>` : ''}</div>`;
   } else if (modal.type === 'trade') {
     if (fresh) renderTrade(el, modal.arg);
   }
@@ -350,13 +350,13 @@ function renderModal(fresh) {
 
 function propRows(pi, manage) {
   const owned = Object.entries(S.props).filter(([, pr]) => pr.o === pi).map(([k, pr]) => [+k, pr]).sort((a, b) => a[0] - b[0]);
-  if (!owned.length) return '<p style="color:#778">Mülk yoxdur.</p>';
+  if (!owned.length) return '<p style="color:#778">No properties.</p>';
   return owned.map(([pos, pr]) => {
     const b = BOARD[pos];
-    const lvl = b.type === 'street' ? (pr.h === 5 ? ' · 🏨 otel' : pr.h ? ' · ' + '🏠'.repeat(pr.h) : '') : '';
-    return `<div class="mrow"><span class="dot" style="background:${GROUP_COLORS[b.g]}"></span><span class="nmx">${esc(b.name)}<br><small>${pr.m ? 'GİROV' : money(b.price)}${lvl}</small></span>
-      ${manage ? `${b.type === 'street' ? `<button class="btn sm" onclick="act('build',{pos:${pos}})" title="Tik">➕${money(b.hc)}</button><button class="btn sm" onclick="act('sell',{pos:${pos}})" title="Sat">➖</button>` : ''}
-      <button class="btn sm dark" onclick="act('${pr.m ? 'unmortgage' : 'mortgage'}',{pos:${pos}})">${pr.m ? 'Girovu aç' : 'Girov'}</button>` : `<button class="btn sm" onclick="openModal('prop',${pos})">Bax</button>`}</div>`;
+    const lvl = b.type === 'street' ? (pr.h === 5 ? ' · 🏨 hotel' : pr.h ? ' · ' + '🏠'.repeat(pr.h) : '') : '';
+    return `<div class="mrow"><span class="dot" style="background:${GROUP_COLORS[b.g]}"></span><span class="nmx">${esc(b.name)}<br><small>${pr.m ? 'MORTGAGED' : money(b.price)}${lvl}</small></span>
+      ${manage ? `${b.type === 'street' ? `<button class="btn sm" onclick="act('build',{pos:${pos}})" title="Build">➕${money(b.hc)}</button><button class="btn sm" onclick="act('sell',{pos:${pos}})" title="Sell">➖</button>` : ''}
+      <button class="btn sm dark" onclick="act('${pr.m ? 'unmortgage' : 'mortgage'}',{pos:${pos}})">${pr.m ? 'Unmortgage' : 'Mortgage'}</button>` : `<button class="btn sm" onclick="openModal('prop',${pos})">View</button>`}</div>`;
   }).join('');
 }
 
@@ -369,16 +369,16 @@ function renderTrade(el, target) {
   const side = (pi, pre) => {
     const p = S.players[pi];
     const owned = Object.entries(S.props).filter(([, pr]) => pr.o === pi).map(([k]) => +k).sort((a, b) => a - b);
-    return `<div><h3>${pre === 'give' ? 'Sən verirsən' : 'Sən alırsan'}</h3>
-      <label>Pul (maks ${money(p.money)})<input type="number" min="0" max="${p.money}" value="0" id="${pre}M"></label>
-      ${p.jc ? `<label>Həbs kartı (maks ${p.jc})<input type="number" min="0" max="${p.jc}" value="0" id="${pre}J"></label>` : ''}
-      ${owned.map((pos) => { const g = BOARD[pos].g; const blocked = g && Object.entries(S.props).some(([k, q]) => BOARD[k].g === g && q.h > 0); return `<label class="chk"><input type="checkbox" class="${pre}" value="${pos}" ${blocked ? 'disabled' : ''}><span class="dot" style="background:${GROUP_COLORS[g]};width:12px;height:12px;display:inline-block;border-radius:3px"></span>${esc(BOARD[pos].name)}${S.props[pos].m ? ' (girov)' : ''}</label>`; }).join('') || '<small>Mülk yoxdur</small>'}
+    return `<div><h3>${pre === 'give' ? 'You give' : 'You get'}</h3>
+      <label>Money (max ${money(p.money)})<input type="number" min="0" max="${p.money}" value="0" id="${pre}M"></label>
+      ${p.jc ? `<label>Jail cards (max ${p.jc})<input type="number" min="0" max="${p.jc}" value="0" id="${pre}J"></label>` : ''}
+      ${owned.map((pos) => { const g = BOARD[pos].g; const blocked = g && Object.entries(S.props).some(([k, q]) => BOARD[k].g === g && q.h > 0); return `<label class="chk"><input type="checkbox" class="${pre}" value="${pos}" ${blocked ? 'disabled' : ''}><span class="dot" style="background:${GROUP_COLORS[g]};width:12px;height:12px;display:inline-block;border-radius:3px"></span>${esc(BOARD[pos].name)}${S.props[pos].m ? ' (mortgaged)' : ''}</label>`; }).join('') || '<small>No properties</small>'}
     </div>`;
   };
-  el.innerHTML = `<div class="mbox"><h2>🤝 Mübadilə<button class="x" onclick="closeModal()">✕</button></h2>
-    <label>Kimlə<select id="trTo">${others.map((i) => `<option value="${i}" ${i === target ? 'selected' : ''}>${esc(S.players[i].name)}</option>`).join('')}</select></label>
+  el.innerHTML = `<div class="mbox"><h2>🤝 Trade<button class="x" onclick="closeModal()">✕</button></h2>
+    <label>Trade with<select id="trTo">${others.map((i) => `<option value="${i}" ${i === target ? 'selected' : ''}>${esc(S.players[i].name)}</option>`).join('')}</select></label>
     <div class="two">${side(you, 'give')}${side(target, 'get')}</div>
-    <div style="margin-top:14px"><button class="btn primary big" id="trSend">Təklif göndər</button></div></div>`;
+    <div style="margin-top:14px"><button class="btn primary big" id="trSend">Send offer</button></div></div>`;
   $('#trTo').onchange = (e) => renderTrade(el, +e.target.value);
   const read = (pre) => ({
     money: +($('#' + pre + 'M')?.value || 0), jc: +($('#' + pre + 'J')?.value || 0),

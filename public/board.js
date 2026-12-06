@@ -1,4 +1,4 @@
-// Lövhə, kartlar və fiqurlar — həm server, həm də brauzer istifadə edir.
+// Board, cards and tokens — used by both the server and the browser.
 const S = (name, price, g, rents, hc) => ({ type: 'street', name, price, g, rents, hc });
 const R = (name) => ({ type: 'rail', name, price: 200, g: 'rail' });
 const U = (name) => ({ type: 'util', name, price: 150, g: 'util' });
@@ -54,41 +54,41 @@ export const BOARD = [
 
 // k: gain | pay | moveTo | moveBy | jail | jailcard | repairs | eachPay | eachGet | nearest
 export const CHANCE = [
-  { text: 'GO-ya irəli get. ₥200 topla.', k: 'moveTo', v: 0 },
-  { text: 'Illinois Avenue-ya get.', k: 'moveTo', v: 24 },
-  { text: 'St. Charles Place-ə get.', k: 'moveTo', v: 11 },
-  { text: 'Ən yaxın Dəmiryoluna get. Sahibi varsa ikiqat kirayə ver.', k: 'nearest', v: 'rail' },
-  { text: 'Ən yaxın Dəmiryoluna get. Sahibi varsa ikiqat kirayə ver.', k: 'nearest', v: 'rail' },
-  { text: 'Ən yaxın kommunal şirkətə get. Sahibi varsa zərin 10 mislini ver.', k: 'nearest', v: 'util' },
-  { text: 'Bank sənə ₥50 dividend ödəyir.', k: 'gain', v: 50 },
-  { text: 'Həbsdən azad ol kartı. Saxla və ya sat.', k: 'jailcard' },
-  { text: '3 xana geri get.', k: 'moveBy', v: -3 },
-  { text: 'Birbaşa həbsxanaya get. GO-dan keçmə.', k: 'jail' },
-  { text: 'Ümumi təmir: hər ev ₥25, hər otel ₥100.', k: 'repairs', v: [25, 100] },
-  { text: 'Sürət həddini aşdın. ₥15 cərimə.', k: 'pay', v: 15 },
-  { text: 'Reading Railroad-a get.', k: 'moveTo', v: 5 },
-  { text: 'Boardwalk-a get.', k: 'moveTo', v: 39 },
-  { text: 'Sən Sədr seçildin. Hər oyunçuya ₥50 ver.', k: 'eachPay', v: 50 },
-  { text: 'Tikinti krediti başa çatdı. ₥150 al.', k: 'gain', v: 150 },
+  { text: 'Advance to GO. Collect ₥200.', k: 'moveTo', v: 0 },
+  { text: 'Advance to Illinois Avenue.', k: 'moveTo', v: 24 },
+  { text: 'Advance to St. Charles Place.', k: 'moveTo', v: 11 },
+  { text: 'Advance to the nearest Railroad. If owned, pay the owner twice the rent.', k: 'nearest', v: 'rail' },
+  { text: 'Advance to the nearest Railroad. If owned, pay the owner twice the rent.', k: 'nearest', v: 'rail' },
+  { text: 'Advance to the nearest Utility. If owned, pay the owner 10 times the dice roll.', k: 'nearest', v: 'util' },
+  { text: 'The bank pays you a dividend of ₥50.', k: 'gain', v: 50 },
+  { text: 'Get Out of Jail Free. Keep this card or trade it.', k: 'jailcard' },
+  { text: 'Go back 3 spaces.', k: 'moveBy', v: -3 },
+  { text: 'Go directly to Jail. Do not pass GO.', k: 'jail' },
+  { text: 'General repairs: pay ₥25 per house and ₥100 per hotel.', k: 'repairs', v: [25, 100] },
+  { text: 'Speeding fine. Pay ₥15.', k: 'pay', v: 15 },
+  { text: 'Take a trip to Reading Railroad.', k: 'moveTo', v: 5 },
+  { text: 'Advance to Boardwalk.', k: 'moveTo', v: 39 },
+  { text: 'You were elected chairman of the board. Pay each player ₥50.', k: 'eachPay', v: 50 },
+  { text: 'Your building loan matures. Collect ₥150.', k: 'gain', v: 150 },
 ];
 
 export const CHEST = [
-  { text: 'GO-ya irəli get. ₥200 topla.', k: 'moveTo', v: 0 },
-  { text: 'Bank xətası sənin xeyrinə. ₥200 al.', k: 'gain', v: 200 },
-  { text: 'Həkim haqqı. ₥50 ver.', k: 'pay', v: 50 },
-  { text: 'Səhm satışından ₥50 qazandın.', k: 'gain', v: 50 },
-  { text: 'Həbsdən azad ol kartı. Saxla və ya sat.', k: 'jailcard' },
-  { text: 'Birbaşa həbsxanaya get. GO-dan keçmə.', k: 'jail' },
-  { text: 'Ad günüdür! Hər oyunçudan ₥10 al.', k: 'eachGet', v: 10 },
-  { text: 'Gəlir vergisi geri qaytarıldı. ₥20 al.', k: 'gain', v: 20 },
-  { text: 'Sığorta müddəti bitdi. ₥100 al.', k: 'gain', v: 100 },
-  { text: 'Xəstəxana haqqı. ₥100 ver.', k: 'pay', v: 100 },
-  { text: 'Məktəb haqqı. ₥50 ver.', k: 'pay', v: 50 },
-  { text: 'Məsləhət haqqı qazandın. ₥25 al.', k: 'gain', v: 25 },
-  { text: 'Küçə təmiri: hər ev ₥40, hər otel ₥115.', k: 'repairs', v: [40, 115] },
-  { text: 'Gözəllik müsabiqəsində 2-ci oldun. ₥10 al.', k: 'gain', v: 10 },
-  { text: 'Mirasdan ₥100 aldın.', k: 'gain', v: 100 },
-  { text: 'Tətil fondu yetişdi. ₥100 al.', k: 'gain', v: 100 },
+  { text: 'Advance to GO. Collect ₥200.', k: 'moveTo', v: 0 },
+  { text: 'Bank error in your favor. Collect ₥200.', k: 'gain', v: 200 },
+  { text: "Doctor's fee. Pay ₥50.", k: 'pay', v: 50 },
+  { text: 'From the sale of stock you get ₥50.', k: 'gain', v: 50 },
+  { text: 'Get Out of Jail Free. Keep this card or trade it.', k: 'jailcard' },
+  { text: 'Go directly to Jail. Do not pass GO.', k: 'jail' },
+  { text: "It's your birthday! Collect ₥10 from every player.", k: 'eachGet', v: 10 },
+  { text: 'Income tax refund. Collect ₥20.', k: 'gain', v: 20 },
+  { text: 'Life insurance matures. Collect ₥100.', k: 'gain', v: 100 },
+  { text: 'Hospital fees. Pay ₥100.', k: 'pay', v: 100 },
+  { text: 'School fees. Pay ₥50.', k: 'pay', v: 50 },
+  { text: 'Receive a ₥25 consultancy fee.', k: 'gain', v: 25 },
+  { text: 'Street repairs: pay ₥40 per house and ₥115 per hotel.', k: 'repairs', v: [40, 115] },
+  { text: 'You won second prize in a beauty contest. Collect ₥10.', k: 'gain', v: 10 },
+  { text: 'You inherit ₥100.', k: 'gain', v: 100 },
+  { text: 'Holiday fund matures. Collect ₥100.', k: 'gain', v: 100 },
 ];
 
 export const TOKENS = [

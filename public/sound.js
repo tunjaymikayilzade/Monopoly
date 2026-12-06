@@ -1,4 +1,4 @@
-// Fayl yoxdur: bütün səslər WebAudio ilə birbaşa brauzerdə sintez olunur.
+// No audio files: every sound is synthesized in the browser with WebAudio.
 let ctx = null, master = null, muted = false;
 try { muted = localStorage.getItem('mono_mute') === '1'; } catch {}
 
@@ -21,7 +21,7 @@ export function setMuted(m) {
   if (master) master.gain.value = m ? 0 : 0.7;
 }
 
-// --- Əsas bloklar ---
+// --- Building blocks ---
 function tone({ f = 440, to = null, dur = 0.15, type = 'sine', vol = 0.25, at = 0, attack = 0.004 }) {
   if (!ctx || muted) return;
   const t = ctx.currentTime + at;
@@ -59,14 +59,14 @@ const bell = (f, at = 0, vol = 0.18, dur = 0.7) => {
   tone({ f: f * 5.4, dur: dur * 0.25, vol: vol * 0.15, at, type: 'sine' });
 };
 
-// --- Oyun səsləri ---
+// --- Game sounds ---
 export const sfx = {
-  // fiqur hər xanaya keçəndə: yüngül taxta "tak"
+  // token stepping onto each tile: a light wooden "tock"
   step(k = 0) {
     tone({ f: 520 + (k % 6) * 22, to: 260, dur: 0.06, type: 'triangle', vol: 0.22 });
     noise({ dur: 0.03, vol: 0.12, f: 3000, q: 0.8 });
   },
-  // fiqur dayanıb lövhəyə qoyulanda: ağır "dap"
+  // token placed down on its final tile: a heavier "thud"
   place() {
     tone({ f: 190, to: 70, dur: 0.16, type: 'sine', vol: 0.55 });
     tone({ f: 420, to: 180, dur: 0.07, type: 'triangle', vol: 0.25 });

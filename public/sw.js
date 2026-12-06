@@ -1,5 +1,5 @@
-// Service worker: həmişə əvvəl internetdən təzə versiyanı götürür (yeniləmələr dərhal görünür),
-// internet yoxdursa son saxlanmış faylları verir ("Bu cihazda oyna" oflayn da işləyir).
+// Service worker: always tries the network first (so updates show up right away),
+// and falls back to the last cached files when offline ("Play on this device" works offline).
 const CACHE = 'monopoly-v1';
 
 self.addEventListener('install', () => self.skipWaiting());

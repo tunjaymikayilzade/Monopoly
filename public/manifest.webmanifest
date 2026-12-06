@@ -1,7 +1,7 @@
 {
   "name": "Monopoly",
   "short_name": "Monopoly",
-  "description": "Dostlarla onlayn Monopoly",
+  "description": "Online Monopoly with friends",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

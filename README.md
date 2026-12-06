@@ -6,26 +6,27 @@
 
 No download, no sign-up.
 
-Dostlarla onlayn Monopoly: 3D lövhə, səsli söhbət, otaq kodu ilə qoşulma və eyni cihazda oynamaq rejimi.
+Online Monopoly to play with friends: a 3D board and city, voice chat, rooms you join with a code, and a pass-and-play mode for one device.
 
-## Necə oynamaq olar
-- **Onlayn:** "Yeni otaq yarat" düyməsinə bas, otaq linkini dostlara göndər.
-- **Bir cihazda:** "Bu cihazda oyna" düyməsi ilə hamı növbə ilə eyni ekranda oynayır.
+## How to play
+- **Online:** press "Create a new room" and send the room link to your friends.
+- **On one device:** press "Play on this device" and take turns on the same screen.
+- **Install as an app:** on your phone, use "Add to Home Screen" in the browser menu to open the game full screen.
 
-## Texnologiya
-Cloudflare Workers + Durable Objects + WebSocket. Hər otaq bir Durable Object-dir, qaydalar serverdə işləyir. 3D hissə Three.js ilə, səslər WebAudio ilə, səsli söhbət WebRTC ilə (oyunçular arasında birbaşa) qurulub.
+## Tech
+Cloudflare Workers + Durable Objects + WebSocket. Every room is its own Durable Object and the rules run on the server. The 3D view uses Three.js, sounds are synthesized with WebAudio, and voice chat uses WebRTC directly between players.
 
-## Lokal işə salmaq
+## Run locally
 ```
 npm install
 npm run dev        # http://localhost:8787
 ```
 
-## Cloudflare-ə yükləmək
+## Deploy to Cloudflare
 ```
-npx wrangler login   # bir dəfə
+npx wrangler login   # once
 npm run deploy
 ```
 
-## Testlər
-`npm test` — təsadüfi oyunçularla məntiq simulyasiyası.
+## Tests
+`npm test` runs a simulation of the game logic with random players.

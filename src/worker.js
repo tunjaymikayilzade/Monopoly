@@ -1,15 +1,15 @@
 ﻿import { DurableObject } from 'cloudflare:workers';
 import { newGame, join, setToken, start, act } from '../public/game.js';
 
-const ROOM_TTL_MS = 30 * 60 * 1000; // heç kim qalmasa 30 dəq sonra otaq tam silinir
+const ROOM_TTL_MS = 30 * 60 * 1000; // if nobody is left, the room is fully deleted after 30 min
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/ws/')) {
       const code = url.pathname.slice(4).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-      if (!code) return new Response('Kod yoxdur', { status: 400 });
-      if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket lazımdır', { status: 426 });
+      if (!code) return new Response('Missing room code', { status: 400 });
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket required', { status: 426 });
       const stub = env.GAME.get(env.GAME.idFromName(code));
       return stub.fetch(request);
     }
@@ -20,7 +20,7 @@ export default {
 export class GameRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    // "ping" → "pong" DO-nu oyatmadan və hesablanmadan cavablanır
+    // "ping" → "pong" is answered without waking the DO and is not billed
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get('s')) || null;
@@ -38,7 +38,7 @@ export class GameRoom extends DurableObject {
 
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
 
-  // Hər oyunçuya yalnız oyun vəziyyəti göndərilir (mətn jurnalı yoxdur)
+  // Each player only receives the game state (there is no text log)
   broadcast() {
     const s = this.s;
     const socks = this.ctx.getWebSockets();
@@ -70,8 +70,8 @@ export class GameRoom extends DurableObject {
     const a = ws.deserializeAttachment();
     if (!a?.id) return;
     const pi = s.players.findIndex((p) => p.id === a.id);
-    if (pi < 0) return this.send(ws, { t: 'err', m: 'Tamaşaçısan' });
-    // Səsli söhbət: yalnız siqnal ötürülür (səsin özü oyunçular arasında birbaşadır)
+    if (pi < 0) return this.send(ws, { t: 'err', m: 'You are a spectator' });
+    // Voice chat: only signaling is relayed (audio flows directly between players)
     if (m.t === 'voice') {
       ws.serializeAttachment({ id: a.id, voice: !!m.on });
       return this.broadcast();
@@ -89,7 +89,7 @@ export class GameRoom extends DurableObject {
     else if (m.t === 'start') err = start(s, pi);
     else if (m.t === 'act') err = act(s, pi, m);
     else return;
-    // Xəta olanda yalnız göndərənə cavab ver, hamıya yayma
+    // On error, reply only to the sender instead of broadcasting
     if (err) return this.send(ws, { t: 'err', m: err });
     await this.save();
     this.broadcast();
@@ -107,7 +107,7 @@ export class GameRoom extends DurableObject {
     else this.broadcast();
   }
 
-  // Heç kim qayıtmadı → otaq datası tam silinir
+  // Nobody came back → delete all room data
   async alarm() {
     if (this.ctx.getWebSockets().length === 0) {
       await this.ctx.storage.deleteAll();

@@ -3,7 +3,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { BOARD, GROUP_COLORS, TOKENS } from './board.js';
 import { buildToken, buildHouse, buildCity, buildGround, buildSurroundings, cityLayout, CITY } from './models3d.js';
 
-// ---------- Həndəsə ----------
+// ---------- Geometry ----------
 const L = 12.3, H = L / 2, C = 1.65;
 const SIDE_ROT = { bottom: 0, left: Math.PI / 2, top: Math.PI, right: -Math.PI / 2 };
 const INWARD = { bottom: [0, -1], left: [1, 0], top: [0, 1], right: [-1, 0] };
@@ -29,7 +29,7 @@ function tileAt(x, z) {
   return -1;
 }
 
-// ---------- Köməkçi ----------
+// ---------- Helpers ----------
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...o });
 function mesh(geo, material, x = 0, y = 0, z = 0, shadow = true) {
@@ -40,7 +40,7 @@ const cyl = (rt, rb, h, c, x, y, z, seg = 20) => mesh(new THREE.CylinderGeometry
 const sph = (r, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = mesh(new THREE.SphereGeometry(r, 20, 14), mat(c), x, y, z); m.scale.set(sx, sy, sz); return m; };
 const cone = (r, h, c, x, y, z, seg = 16) => mesh(new THREE.ConeGeometry(r, h, seg), mat(c), x, y, z);
 
-// ---------- Lövhə teksturası ----------
+// ---------- Board texture ----------
 function wrapLines(ctx, text, maxW) {
   const words = text.split(' '); const lines = []; let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
@@ -57,7 +57,7 @@ function fitText(ctx, text, maxW, maxLines, startPx, weight = '800') {
   return { lines: wrapLines(ctx, text, maxW), px: 10 };
 }
 
-// ---- Xanalar üçün çəkilmiş ikonlar (emoji yox) ----
+// ---- Drawn tile icons (no emoji) ----
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 function drawIcon(g, type, s, opt = {}) {
   g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
@@ -152,10 +152,10 @@ function makeBoardTexture() {
   const g = cv.getContext('2d');
   g.fillStyle = TILE_BG; g.fillRect(0, 0, S, S);
 
-  // ---- Şəhər zəmini ----
+  // ---- City ground ----
   const E = CITY.inner;
   g.fillStyle = '#79c068'; g.fillRect(P(-E), P(-E), 2 * E * k, 2 * E * k);
-  // məhəllə və park hüceyrələri
+  // district and park cells
   for (const c of cityLayout()) {
     const half = CITY.cell / 2;
     if (c.kind === 'plaza') continue;
@@ -169,26 +169,26 @@ function makeBoardTexture() {
       g.strokeStyle = '#b3ada0'; g.lineWidth = 0.02 * k; g.stroke();
     }
   }
-  // prospektlər
+  // avenues
   const roadCol = '#5b646d';
   g.fillStyle = roadCol;
   g.fillRect(P(-CITY.aveW / 2), P(-CITY.ring), CITY.aveW * k, 2 * CITY.ring * k);
   g.fillRect(P(-CITY.ring), P(-CITY.aveW / 2), 2 * CITY.ring * k, CITY.aveW * k);
-  // halqa yol
+  // ring road
   g.strokeStyle = roadCol; g.lineWidth = CITY.ringW * k;
   rr(g, P(-CITY.ring), P(-CITY.ring), 2 * CITY.ring * k, 2 * CITY.ring * k, 0.7 * k); g.stroke();
-  // yol xətləri
+  // road markings
   g.strokeStyle = '#f4f1e6'; g.lineWidth = 0.035 * k; g.setLineDash([0.18 * k, 0.16 * k]);
   rr(g, P(-CITY.ring), P(-CITY.ring), 2 * CITY.ring * k, 2 * CITY.ring * k, 0.7 * k); g.stroke();
   g.beginPath(); g.moveTo(P(0), P(-CITY.ring)); g.lineTo(P(0), P(CITY.ring)); g.moveTo(P(-CITY.ring), P(0)); g.lineTo(P(CITY.ring), P(0)); g.stroke();
   g.setLineDash([]);
-  // daxili dəmiryolu (xanalarla şəhər arasında)
+  // inner railway (between the tiles and the city)
   const rw = (E - CITY.rail);
   g.strokeStyle = '#7a6248'; g.lineWidth = rw * k; rr(g, P(-E + rw / 2), P(-E + rw / 2), (2 * E - rw) * k, (2 * E - rw) * k, 0.2 * k); g.stroke();
   g.strokeStyle = '#4a3a2a'; g.lineWidth = rw * 0.8 * k; g.setLineDash([0.05 * k, 0.07 * k]); g.stroke(); g.setLineDash([]);
   g.strokeStyle = '#c9ced3'; g.lineWidth = 0.025 * k;
   for (const o of [-0.06, 0.06]) { rr(g, P(-E + rw / 2 + o), P(-E + rw / 2 + o), (2 * E - rw - 2 * o) * k, (2 * E - rw - 2 * o) * k, 0.2 * k); g.stroke(); }
-  // mərkəzi meydan (zərlər burada)
+  // central plaza (the dice land here)
   const c0 = P(0);
   g.beginPath(); g.arc(c0, c0, CITY.plaza * k, 0, Math.PI * 2); g.fillStyle = '#e3dccb'; g.fill();
   g.strokeStyle = 'rgba(160,140,110,.35)'; g.lineWidth = 0.02 * k;
@@ -198,7 +198,7 @@ function makeBoardTexture() {
   g.fillStyle = '#b8402f'; g.font = `900 ${0.3 * k}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('MONOPOLY', c0, c0 - 1.07 * k);
 
-  // ---- Xanalar ----
+  // ---- Tiles ----
   for (let i = 0; i < 40; i++) {
     const t = tileInfo(i), b = BOARD[i];
     g.save(); g.translate(P(t.x), P(t.z)); g.rotate(SIDE_ROT[t.side]);
@@ -209,7 +209,7 @@ function makeBoardTexture() {
     const name = b.name.toUpperCase();
     const font = (px, wt = 800) => `${wt} ${px}px "Trebuchet MS", "Segoe UI", sans-serif`;
     if (t.corner) {
-      // daxili künc yerli koordinatda sol-yuxarıdır; mətn diaqonal yazılır
+      // the inner corner is top-left in local coordinates; text is written diagonally
       if (b.type === 'jail') {
         g.fillStyle = '#f28c1e'; g.fillRect(-w / 2, -d / 2, w * 0.66, d * 0.66);
         g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(-w / 2, -d / 2, w * 0.66, d * 0.66);
@@ -264,7 +264,7 @@ function makeBoardTexture() {
     }
     g.restore();
   }
-  // lövhənin xarici kənarı
+  // outer edge of the board
   g.lineWidth = 10; g.strokeStyle = TILE_LINE; g.strokeRect(5, 5, S - 10, S - 10);
   g.strokeRect(P(-E), P(-E), 2 * E * k, 2 * E * k);
   const tex = new THREE.CanvasTexture(cv);
@@ -283,7 +283,7 @@ function pipTexture(v) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// ---------- Əsas səhnə ----------
+// ---------- Main scene ----------
 export function createScene(container, { onTile, sfx }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -304,13 +304,13 @@ export function createScene(container, { onTile, sfx }) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7fae6e, 0.85));
   const sun = new THREE.DirectionalLight(0xfff1d2, 1.35);
   sun.position.set(-7, 15, 9); sun.castShadow = true;
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches; // telefonda yüngül kölgə
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches; // lighter shadows on phones
   sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
   sun.shadow.bias = -0.0004;
   scene.add(sun);
 
-  // Yer, ot və ətraf
+  // Ground and surroundings
   const ground = new THREE.Mesh(new THREE.CircleGeometry(140, 48), mat('#6fb55e', { roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.37; scene.add(ground);
   const r0 = rng(11);
@@ -322,21 +322,21 @@ export function createScene(container, { onTile, sfx }) {
     c.position.set((r() - 0.5) * 70, 11 + r() * 5, -20 - r() * 25); scene.add(c); clouds.push(c);
   }
 
-  // Lövhə
+  // Board
   const baseMat = mat('#4a3b2a', { roughness: 0.7 });
   const base = mesh(new THREE.BoxGeometry(L + 0.4, 0.34, L + 0.4), baseMat, 0, -0.17, 0); scene.add(base);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(L, L), new THREE.MeshStandardMaterial({ map: makeBoardTexture(), roughness: 0.8 }));
   top.rotation.x = -Math.PI / 2; top.position.y = 0.002; top.receiveShadow = true; scene.add(top);
 
-  // Şəhər
+  // City
   scene.add(buildCity());
 
-  // Dinamik qrup: sahiblik, evlər, girov
+  // Dynamic group: ownership, houses, mortgages
   const dyn = { owner: [], houses: [], mort: [] };
   const dynGroup = new THREE.Group(); scene.add(dynGroup);
   const sig = new Array(40).fill('');
 
-  // Zərlər
+  // Dice
   const dieGeo = new THREE.BoxGeometry(0.62, 0.62, 0.62);
   const faceVals = [3, 4, 1, 6, 2, 5];
   const dieMats = faceVals.map((v) => new THREE.MeshStandardMaterial({ map: pipTexture(v), roughness: 0.35 }));
@@ -375,7 +375,7 @@ export function createScene(container, { onTile, sfx }) {
     }
     S.players.forEach((p, i) => {
       const tk = tokens[i];
-      if (tk.tokenId !== p.token) { // fiqur dəyişib (lobbidə)
+      if (tk.tokenId !== p.token) { // token changed (in the lobby)
         scene.remove(tk.group);
         const def = TOKENS.find((t) => t.id === p.token) || TOKENS[0];
         tk.group = buildToken(def.id, def.color); tk.group.add(tk.ring); scene.add(tk.group); tk.tokenId = def.id;
@@ -396,9 +396,9 @@ export function createScene(container, { onTile, sfx }) {
       const [nx, nz] = t.n; const tx = -nz, tz = nx;
       const horiz = t.side === 'bottom' || t.side === 'top';
       const colorHex = (TOKENS.find((k) => k.id === S.players[pr.o].token) || TOKENS[0]).color;
-      // sahib zolağı (xananın xarici kənarında)
+      // owner strip (on the outer edge of the tile)
       const bar = box(horiz ? t.w - 0.08 : 0.24, 0.06, horiz ? 0.24 : t.w - 0.08, colorHex, t.x - nx * (t.d / 2 - 0.13), 0.035, t.z - nz * (t.d / 2 - 0.13));
-      bar.material.emissive = new THREE.Color(colorHex).multiplyScalar(0.35); // kölgədə qaralmasın
+      bar.material.emissive = new THREE.Color(colorHex).multiplyScalar(0.35); // keep it bright in shadow
       bar.castShadow = false; dynGroup.add(bar); dyn.owner[i] = bar;
       if (pr.h > 0) {
         const g = new THREE.Group();
@@ -437,7 +437,7 @@ export function createScene(container, { onTile, sfx }) {
     blockUntil = now + 1050;
   }
 
-  // Klik və sürüşdürmə fərqi
+  // Tell clicks apart from drags
   let down = null;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
@@ -458,7 +458,7 @@ export function createScene(container, { onTile, sfx }) {
     camera.zoom = 1; camera.updateProjectionMatrix();
     if (!userMoved) fitCamera();
   }
-  // Lövhə həm eninə, həm hündürlüyünə ekrana sığsın (portret və landscape üçün)
+  // Fit the board to both width and height (portrait and landscape)
   function fitCamera() {
     const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), th = tv * camera.aspect;
     const dist = Math.max(6.4 / tv, 7.0 / th);
@@ -480,7 +480,7 @@ export function createScene(container, { onTile, sfx }) {
     controls.update();
     clouds.forEach((c, i) => { c.position.x += dt * (0.25 + i * 0.03); if (c.position.x > 45) c.position.x = -45; });
 
-    // Zər animasiyası
+    // Dice animation
     if (diceAnim) {
       const t = Math.min(1, (now - diceAnim.t0) / diceAnim.dur);
       dice.forEach((d, i) => {

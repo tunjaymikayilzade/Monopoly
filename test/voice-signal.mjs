@@ -1,4 +1,4 @@
-// Siqnal ötürməsini yoxlayır: node test/voice-signal.mjs   (wrangler dev işləməlidir)
+// Checks signaling relay: node test/voice-signal.mjs   (wrangler dev must be running)
 const room = 'VOICE' + Math.floor(Math.random() * 1000);
 const mk = (id) => new Promise((res) => {
   const ws = new WebSocket(`ws://localhost:8787/ws/${room}`); const box = { ws, msgs: [], you: -1 };
