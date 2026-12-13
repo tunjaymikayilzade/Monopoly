@@ -24,8 +24,8 @@ for (let g = 0; g < 300; g++) {
       for (const pos of owned) { if (Math.random() < 0.5) act(s, t, { a: 'build', pos }); }
       act(s, t, { a: 'endTurn' });
     }
-    const sig = JSON.stringify([s.step, s.turn, s.dice, s.rollSeq, s.players.map((p) => [p.pos, p.money]), s.auction]);
-    if (sig === lastSig) { if (++same > 30) { console.log('DONMA', g, s.step, s.turn, JSON.stringify(s.auction), JSON.stringify(s.debt)); break; } } else { same = 0; lastSig = sig; }
+    const sig = JSON.stringify([s.step, s.turn, s.dice, s.rollSeq, s.players.map((p) => [p.pos, p.money])]);
+    if (sig === lastSig) { if (++same > 30) { console.log('STALLED', g, s.step, s.turn, JSON.stringify(s.debt)); break; } } else { same = 0; lastSig = sig; }
     const total = s.players.reduce((a, p) => a + p.money, 0);
     if (s.players.some((p) => !Number.isFinite(p.money))) throw new Error('NaN money');
   }
